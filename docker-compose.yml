@@ -5,4 +5,5 @@ services:
     environment:
       APP_PASSWORD: ${APP_PASSWORD:?set a password}
       DATABASE_URL: ${DATABASE_URL:?set the Supabase connection string}
+      GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
     restart: unless-stopped

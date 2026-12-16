@@ -19,4 +19,6 @@ Create an empty **private** repo, then inside this folder:
 
 Optional: set DB_CA to the Supabase database certificate text to verify the server.
 Never commit passwords. Back up your database regularly.
-"# money" 
+
+## Google Maps
+In Google Cloud, enable billing and the Maps JavaScript API, create a key, restrict it to your domain and that API, then set GOOGLE_MAPS_KEY in Coolify.

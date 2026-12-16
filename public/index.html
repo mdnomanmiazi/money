@@ -1,6 +1,4 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldFlow</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{color-scheme:light dark;--a:#0b5cab;--l:#8886}
 body{font:16px system-ui,sans-serif;max-width:640px;margin:auto;padding:12px 12px 80px}
@@ -8,6 +6,7 @@ input,select,button,textarea{font:inherit;padding:11px;margin:4px 0;border:1px s
 button,.b{background:var(--a);color:#fff;width:auto;border:0;border-radius:8px;padding:10px 13px;margin:3px;display:inline-block;text-decoration:none}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:Canvas}nav button{flex:1}
 article{border-bottom:1px solid var(--l);padding:10px 0}table{width:100%;border-collapse:collapse}td,th{border:1px solid var(--l);padding:4px;text-align:left}
+button:disabled{opacity:.5}
 @media print{nav,.no{display:none}}
 </style>
 <main id="m">Loading</main>
@@ -21,58 +20,87 @@ const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),now=()=>new Date().toISOString();
 const shop=id=>D.shops.find(s=>s.id==id)||{};
 function calc(o){const it=JSON.parse(o.items),sub=sum(it,i=>i.q*i.p),total=sub-o.discount+o.fee,cost=sum(it,i=>i.q*i.c),paid=sum(D.payments.filter(p=>p.ord==o.id),p=>p.amount);return{it,sub,total,profit:total-cost,paid,due:total-paid}}
 const real=o=>!['Draft','Cancelled'].includes(o.status);
-async function save(t,b){const r=await fetch('/api/'+t,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)return alert('Not saved. Try again.');await load()}
+let busy=false;
+async function save(t,b){if(busy)return;busy=true;document.querySelectorAll('button,select').forEach(x=>x.disabled=true);
+ try{const r=await fetch('/api/'+t,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw 0;const out=await r.json();await load();return out}
+ catch{alert('Could not confirm the save. Refresh and check before trying again.')}
+ finally{busy=false;document.querySelectorAll('button,select').forEach(x=>x.disabled=false)}}
+const min=()=>+D.settings[0]?.minprofit||500;
+function stat(s){const o=D.orders.filter(o=>o.shop==s.id&&real(o)),v=D.visits.filter(v=>v.shop==s.id).length,p=sum(o,x=>calc(x).profit);return{n:o.length,v,per:p/Math.max(1,v)}}
+const rank=s=>s.flag=='Good'?0:s.flag=='Bad'?2:1;
 async function load(){D=await(await fetch('/api/data')).json();show(tab)}
 const field=(n,label,v='',type='text')=>`<label>${label}<input name="${n}" type="${type}" step="any" value="${e(v)}"></label>`;
 const form=f=>Object.fromEntries(new FormData(f));
 function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Map','Orders','Settings'].map(x=>`<button onclick="show('${x}')">${x}</button>`).join('');({Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
 function home(){
  const os=D.orders.filter(real),mo=os.filter(o=>month(o.at)),gross=sum(mo,o=>calc(o).profit),exp=sum(D.expenses.filter(x=>month(x.at)),x=>+x.amount),net=gross-exp,target=+D.settings[0]?.target||100000;
- const again=D.shops.filter(s=>D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
- const reorder=D.shops.filter(s=>{const a=os.filter(o=>o.shop==s.id);return a.length>1&&Date.now()-Math.max(...a.map(o=>Date.parse(o.at)))>14*864e5});
+ const again=D.shops.filter(s=>s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
+ const reorder=D.shops.filter(s=>{if(s.flag=='Bad')return false;const a=os.filter(o=>o.shop==s.id);return a.length>1&&Date.now()-Math.max(...a.map(o=>Date.parse(o.at)))>14*864e5});
  const dues=os.filter(o=>o.status=='Delivered'&&calc(o).due>0&&o.delivery<day());
  const top=D.shops.map(s=>[s.name,sum(os.filter(o=>o.shop==s.id),o=>calc(o).profit)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ again.sort((a,b)=>rank(a)-rank(b)||stat(b).per-stat(a).per);
+ const rankBy=f=>D.shops.map(s=>[s.name,sum(os.filter(o=>o.shop==s.id),f)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const need=D.visits.filter(v=>month(v.at)).length*min();
  const list=(h,a)=>`<h3>${h}</h3>`+(a.map(x=>`<article>${e(x)}</article>`).join('')||'<p>Nothing now.</p>');
  m.innerHTML=`<h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress>
+ <p><b>${gross>=need?'Visits are paying off.':'Collect '+tk(need-gross)+' more order profit to break even on visits.'}</b><br>Order profit ${tk(gross)}, visit cost up to ${tk(need)}. Ask every shop for an order.</p>
  ${list('Visit again',again.map(s=>s.name+', '+s.area))}${list('Ask for reorder',reorder.map(s=>s.name))}${list('Collect money',dues.map(o=>shop(o.shop).name+' '+tk(calc(o).due)))}${list('Best shops by profit',top.map(x=>x[0]+' '+tk(x[1])))}
+ ${list('Best shops by sales',rankBy(o=>calc(o).total).map(x=>x[0]+' '+tk(x[1])))}${list('Best shops by quantity',rankBy(o=>sum(calc(o).it,i=>i.q)).map(x=>x[0]+' '+x[1]+' units'))}
  <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form>`}
-function shops(q=''){
- m.innerHTML=`<button onclick="editShop()">Add shop</button><input id="q" placeholder="Search name, area, phone, type"><div id="l"></div>`;
- const draw=()=>$('#l').innerHTML=D.shops.filter(s=>[s.name,s.area,s.phone,s.owner,s.cat].join(' ').toLowerCase().includes($('#q').value.toLowerCase())).sort((a,b)=>a.area.localeCompare(b.area)).map(s=>{const v=D.visits.filter(v=>v.shop==s.id);return`<article><b>${e(s.name)}</b> (${e(s.cat)}) ${e(s.area)}<br>Visited ${v.filter(x=>month(x.at)).length} times this month<br><small>${v.slice(-3).map(x=>e(day(new Date(x.at))+' '+x.outcome+' '+x.note)).join('<br>')}</small><br>
- <a class="b" href="tel:${e(s.phone)}">Call</a><a class="b" target="_blank" href="https://wa.me/${e(s.phone.replace(/\D/g,'').replace(/^0/,'880'))}">WhatsApp</a>${s.lat?`<a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}">Navigate</a>`:''}<button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button><button onclick="editShop(${s.id})">Edit</button></article>`}).join('')||'<p>No shops found. Add your first shop.</p>';
- $('#q').oninput=draw;draw()}
+function shops(){
+ m.innerHTML=`<button onclick="editShop()">Add shop</button><input id="q" placeholder="Search name, area, phone, type, Good, Bad"><select id="cat"><option value="">All types</option>${['CV','2W','3W','Fuel Pump','Workshop','Garage','Others'].map(c=>`<option>${c}</option>`).join('')}</select><select id="vs"><option value="">Any visit status</option><option value="0">Not visited this month</option><option value="1">Visited once</option><option value="2">Visited 2 or more</option></select><div id="l"></div>`;
+ const draw=()=>$('#l').innerHTML=D.shops.filter(s=>[s.name,s.area,s.phone,s.owner,s.cat,s.flag].join(' ').toLowerCase().includes($('#q').value.toLowerCase())&&(!$('#cat').value||s.cat==$('#cat').value)&&(!$('#vs').value||Math.min(2,D.visits.filter(v=>v.shop==s.id&&month(v.at)).length)==$('#vs').value)).sort((a,b)=>rank(a)-rank(b)||String(a.area).localeCompare(b.area)).map(s=>{const v=D.visits.filter(v=>v.shop==s.id),x=stat(s);
+  const tip=s.flag=='Bad'?'Bad shop: skip unless they call you.':x.v>=3&&!x.n?'3 or more visits and no order. Consider marking Bad.':x.per<min()?'Below break-even. Ask for a bigger order.':'Pays for your visit. Keep this shop.';
+  return`<article><b>${e(s.name)}</b> (${e(s.cat)}) ${e(s.area)}<br>Visited ${v.filter(x=>month(x.at)).length} times this month. Profit per visit ${tk(x.per)}<br><b>${tip}</b><br><small>${v.slice(-3).map(x=>e(day(new Date(x.at))+' '+x.outcome+' '+x.note)).join('<br>')}</small>
+  <select onchange="save('shops',{id:${s.id},flag:this.value})">${['Normal','Good','Bad'].map(f=>`<option ${f==s.flag?'selected':''}>${f}</option>`).join('')}</select>
+  <a class="b" href="tel:${e(s.phone)}">Call</a><a class="b" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}">WhatsApp</a>${s.lat!=null?`<a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a>`:''}<button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button><button onclick="editShop(${s.id})">Edit</button></article>`}).join('')||'<p>No shops found.</p>';
+ $('#q').oninput=$('#cat').onchange=$('#vs').onchange=draw;draw()}
 function editShop(id){const s=shop(id);
  m.innerHTML=`<form id="f">${field('name','Shop name',s.name)}<select name="cat">${['CV','2W','3W','Fuel Pump','Workshop','Garage','Others'].map(c=>`<option ${c==s.cat?'selected':''}>${c}</option>`).join('')}</select>${field('owner','Owner',s.owner)}${field('phone','Phone',s.phone,'tel')}${field('area','Area',s.area)}${field('address','Address',s.address)}${field('lat','Latitude',s.lat)}${field('lng','Longitude',s.lng)}<button type="button" id="g">Use my location</button><button>Save shop</button></form>`;
  const f=$('#f');$('#g').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{f.lat.value=p.coords.latitude;f.lng.value=p.coords.longitude},()=>alert('Allow location access, then try again.'));
  f.onsubmit=x=>{x.preventDefault();if(!f.elements.name.value)return alert('Enter the shop name.');tab='Shops';save('shops',{id,...form(f)})}}
 function visit(id){m.innerHTML=`<h2>${e(shop(id).name)}</h2><form id="f"><select name="outcome">${['Order Placed','No Order - Follow Up','Payment Collection','Intro/Catalog Drop'].map(o=>`<option>${o}</option>`).join('')}</select>${field('note','Note')}<button>Save visit</button></form>`;$('#f').onsubmit=x=>{x.preventDefault();save('visits',{...form(x.target),shop:id,at:now()})}}
-function order(id){
- m.innerHTML=`<h2>Order for ${e(shop(id).name)}</h2><form id="f"><div id="rows"></div><button type="button" id="add">Add item</button>${field('discount','Discount',0,'number')}${field('fee','Delivery charge',0,'number')}${field('adv','Advance paid',0,'number')}${field('delivery','Delivery date',day(),'date')}<p id="sum"></p><button>Confirm order</button></form>`;
+function order(id,oid){
+ const old=D.orders.find(o=>o.id==oid),best={};
+ D.orders.filter(real).forEach(o=>calc(o).it.forEach(i=>best[i.d]=(best[i.d]||0)+i.q*(i.p-i.c)));
+ const ideas=Object.keys(best).sort((a,b)=>best[b]-best[a]).slice(0,3).join(', ');
+ m.innerHTML=`<h2>${old?'Edit INV-'+oid:'Order for '+e(shop(id).name)}</h2><form id="f"><datalist id="pl">${D.products.map(p=>`<option value="${e(p.name)}">`).join('')}</datalist><div id="rows"></div><button type="button" id="add">Add item</button>${field('discount','Discount',old?.discount||0,'number')}${field('fee','Delivery charge',old?.fee||0,'number')}${old?'':field('adv','Advance paid',0,'number')}${field('delivery','Delivery date',old?.delivery||day(),'date')}<p id="sum"></p><button>${old?'Save changes':'Confirm order'}</button></form>`;
  const f=$('#f'),rows=()=>[...document.querySelectorAll('.r')].map(r=>{const [d,q,p,c]=[...r.querySelectorAll('input')].map(i=>i.value);return{d,q:+q,p:+p,c:+c}}).filter(i=>i.d&&i.q>0);
- const add=()=>{$('#rows').insertAdjacentHTML('beforeend','<article class="r"><input placeholder="Item name"><input type="number" step="any" placeholder="Quantity"><input type="number" step="any" placeholder="Selling price"><input type="number" step="any" placeholder="Buy cost (private)"><button type="button" onclick="this.parentNode.remove()">Remove</button></article>')};
- add();$('#add').onclick=add;
- f.oninput=()=>{const it=rows(),t=sum(it,i=>i.q*i.p)-f.discount.value+ +f.fee.value,p=t-sum(it,i=>i.q*i.c);$('#sum').textContent=`Total ${tk(t)}, due ${tk(t-f.adv.value)}, profit ${tk(p)} (${t?Math.round(p/t*100):0}%)`};
- f.onsubmit=async x=>{x.preventDefault();const it=rows();if(!it.length)return alert('Add an item with a name and quantity.');const v=form(f);tab='Orders';
-  await save('orders',{shop:id,at:now(),delivery:v.delivery,status:'Confirmed',discount:+v.discount,fee:+v.fee,items:JSON.stringify(it)});
-  if(+v.adv)await save('payments',{ord:Math.max(...D.orders.map(o=>o.id)),at:now(),amount:+v.adv})}}
-function orders(){m.innerHTML='<h2>Orders</h2>'+([...D.orders].reverse().map(o=>{const c=calc(o);return`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>Deliver ${e(o.delivery)}, total ${tk(c.total)}, due ${tk(c.due)}<select onchange="save('orders',{id:${o.id},status:this.value})">${['Draft','Confirmed','Out for Delivery','Delivered','Cancelled'].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select><button onclick="pay(${o.id},${c.due})">Add payment</button><button onclick="invoice(${o.id})">Invoice</button></article>`}).join('')||'<p>No orders yet. Open Shops to make one.</p>')}
+ const profit=()=>sum(rows(),i=>i.q*(i.p-i.c))-f.discount.value+ +f.fee.value;
+ const update=()=>{const t=sum(rows(),i=>i.q*i.p)-f.discount.value+ +f.fee.value,p=profit();$('#sum').innerHTML=e(`Total ${tk(t)}, profit ${tk(p)}. `)+(p<min()?`<b>Ask for more: ${e(tk(min()-p))} profit short of break-even.${ideas?' Offer: '+e(ideas):''}</b>`:'<b>Break-even reached.</b>')};
+ const add=(i={})=>{$('#rows').insertAdjacentHTML('beforeend',`<article class="r">${[['d','Item name','text'],['q','Quantity'],['p','Selling price'],['c','Buy cost (private)']].map(([k,h,t='number'])=>`<input ${k=='d'?'list="pl"':''} type="${t}" step="any" placeholder="${h}" value="${e(i[k])}">`).join('')}<button type="button" onclick="const f=this.form;this.parentNode.remove();f.dispatchEvent(new Event('input'))">Remove</button></article>`)};
+ (old?calc(old).it:[{}]).forEach(add);$('#add').onclick=()=>add();f.oninput=update;update();
+ f.onchange=x=>{const p=x.target.getAttribute('list')&&D.products.find(p=>p.name==x.target.value);if(!p)return;const i=x.target.parentNode.querySelectorAll('input');i[2].value=p.price;i[3].value=p.cost;update()};
+ f.onsubmit=async x=>{x.preventDefault();if(busy)return;const it=rows();if(!it.length)return alert('Add an item with a name and quantity.');
+  if(profit()<min()&&!confirm('Profit is below break-even. Save anyway?'))return;
+  const v=form(f),b={delivery:v.delivery,discount:+v.discount,fee:+v.fee,items:JSON.stringify(it)};tab='Orders';
+  const r=await save('orders',old?{id:oid,...b}:{...b,shop:id,at:now(),status:'Confirmed'});
+  if(r&&+v.adv)await save('payments',{ord:r.id,at:now(),amount:+v.adv})}}
+function orders(){m.innerHTML='<h2>Orders</h2>'+([...D.orders].reverse().map(o=>{const c=calc(o);return`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>Deliver ${e(o.delivery)}, total ${tk(c.total)}, due ${tk(c.due)}<select onchange="save('orders',{id:${o.id},status:this.value})">${['Draft','Confirmed','Out for Delivery','Delivered','Cancelled'].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select><button onclick="order(${o.shop},${o.id})">Edit order</button><button onclick="pay(${o.id},${c.due})">Add payment</button><button onclick="invoice(${o.id})">Invoice</button></article>`}).join('')||'<p>No orders yet. Open Shops to make one.</p>')}
 function pay(id,due){const a=+prompt('Amount received',due);if(a>0)save('payments',{ord:id,at:now(),amount:a})}
 function invoice(id){const o=D.orders.find(x=>x.id==id),c=calc(o),s=shop(o.shop),b=D.settings[0]||{};
- m.innerHTML=`${b.logo?`<img src="${e(b.logo)}" style="max-height:70px">`:''}<h2>${e(b.name||'My Business')}</h2><p>${e(b.phone)} ${e(b.address)}</p><p>Invoice INV-${id}, ${day(new Date(o.at))}. Delivery ${e(o.delivery)}</p><p>${e(s.name)}, ${e(s.owner)}, ${e(s.phone)}, ${e(s.address)}</p><table><tr><th>SL<th>Item<th>Qty<th>Price<th>Total</tr>${c.it.map((i,n)=>`<tr><td>${n+1}<td>${e(i.d)}<td>${i.q}<td>${i.p}<td>${i.q*i.p}</tr>`).join('')}</table><p>Subtotal ${tk(c.sub)}<br>Discount ${tk(o.discount)}<br>Delivery ${tk(o.fee)}<br><b>Total ${tk(c.total)}</b><br>Paid ${tk(c.paid)}<br><b>Due ${tk(c.due)}</b></p><p>${e(b.footer)}</p><p style="margin-top:50px">Customer signature ______ Seller signature ______</p><button class="no" onclick="print()">Print or save PDF</button>`}
+ m.innerHTML=`${b.logo?`<img src="${e(b.logo)}" style="max-height:70px">`:''}<h2>${e(b.name||'My Business')}</h2><p>${e(b.phone)} ${e(b.address)}</p><p>Invoice INV-${id}, ${day(new Date(o.at))}. Delivery ${e(o.delivery)}</p><p>${e(s.name)}, ${e(s.owner)}, ${e(s.phone)}, ${e(s.address)}</p><table><tr><th>SL<th>Item<th>Qty<th>Price<th>Total</tr>${c.it.map((i,n)=>`<tr><td>${n+1}<td>${e(i.d)}<td>${i.q}<td>${i.p}<td>${i.q*i.p}</tr>`).join('')}</table><p>Subtotal ${tk(c.sub)}<br>Discount ${tk(o.discount)}<br>Delivery ${tk(o.fee)}<br><b>Total ${tk(c.total)}</b><br>Paid ${tk(c.paid)}<br><b>Due ${tk(c.due)}</b></p><p>${e(b.footer)}</p><p style="margin-top:50px">Customer signature ______ Seller signature ______</p><button class="no" onclick="print()">Print or save PDF</button><a class="b no" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}?text=${encodeURIComponent(`${b.name||'Order'} INV-${id}\n${c.it.map(i=>`${i.d} x ${i.q} = ${tk(i.q*i.p)}`).join('\n')}\nTotal ${tk(c.total)}\nDue ${tk(c.due)}\nDelivery ${o.delivery}`)}">Send on WhatsApp</a>`}
 function settings(){const s=D.settings[0]||{};
- m.innerHTML=`<form id="f">${field('name','Business name',s.name)}${field('phone','Phone',s.phone)}${field('address','Address',s.address)}${field('target','Monthly profit target',s.target||100000,'number')}${field('footer','Invoice footer',s.footer)}<label>Logo (under 1 MB)<input type="file" accept="image/png,image/jpeg" id="logo"></label><button>Save settings</button></form>`;
- $('#f').onsubmit=x=>{x.preventDefault();const v={id:s.id,...form(x.target)},file=$('#logo').files[0];if(!file)return save('settings',v);if(file.size>1e6)return alert('Choose a smaller logo.');const r=new FileReader();r.onload=()=>save('settings',{...v,logo:r.result});r.readAsDataURL(file)}}
+ m.innerHTML=`<form id="f">${field('name','Business name',s.name)}${field('phone','Phone',s.phone)}${field('address','Address',s.address)}${field('target','Monthly profit target',s.target||100000,'number')}${field('footer','Invoice footer',s.footer)}${field('minprofit','Break-even profit per visit',s.minprofit||500,'number')}<label>Logo (under 1 MB)<input type="file" accept="image/png,image/jpeg" id="logo"></label><button>Save settings</button></form>`;
+ $('#f').onsubmit=x=>{x.preventDefault();const v={id:s.id,...form(x.target)},file=$('#logo').files[0];if(!file)return save('settings',v);if(file.size>1e6)return alert('Choose a smaller logo.');const r=new FileReader();r.onload=()=>save('settings',{...v,logo:r.result});r.readAsDataURL(file)};products()}
+function products(){
+ m.insertAdjacentHTML('beforeend',`<h3>Products</h3><form id="pf">${field('name','Product name')}${field('price','Selling price','','number')}${field('cost','Buy cost (private)','','number')}<button>Save product</button></form>${D.products.map(p=>`<article>${e(p.name)}: sell ${tk(p.price)}, buy ${tk(p.cost)}</article>`).join('')}`);
+ $('#pf').onsubmit=x=>{x.preventDefault();const v=form(x.target);if(!v.name.trim())return alert('Enter the product name.');save('products',{id:D.products.find(p=>p.name==v.name)?.id,...v})}}
 function map(){
- m.innerHTML='<div id="map" style="height:60vh"></div><p>Green: ordered this month. Orange: visited. Grey: not visited.</p><button id="route">Plan today\'s route</button><ol id="stops"></ol>';
- const pins=D.shops.filter(s=>s.lat!=null&&s.lng!=null),L_=L.map('map').setView([23.77,90.4],12);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(L_);
- const ordered=s=>D.orders.some(o=>o.shop==s.id&&real(o)&&month(o.at)),visits=s=>D.visits.filter(v=>v.shop==s.id&&month(v.at)).length;
- pins.forEach(s=>L.circleMarker([s.lat,s.lng],{radius:10,color:ordered(s)?'green':visits(s)?'orange':'gray'}).addTo(L_).bindPopup(`<b>${e(s.name)}</b><br>${e(s.owner)}<br>${visits(s)} visits this month<br><button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button>`));
+ m.innerHTML='<div id="map" style="height:60vh">Loading map</div><p>Green: Good. Red: Bad. Orange: others.</p><button id="route">Plan today\'s route</button><ol id="stops"></ol>';
+ if(!D.mapsKey)return $('#map').textContent='Add GOOGLE_MAPS_KEY in Coolify and redeploy.';
+ if(window.google?.maps?.Map)return draw();
+ window.gready=()=>{if(tab=='Map'&&$('#map'))draw()};
+ if(!$('#gm')){const s=document.createElement('script');s.id='gm';s.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=gready&key='+encodeURIComponent(D.mapsKey);s.onerror=()=>{s.remove();alert('Map did not load. Check internet.')};document.head.append(s)}}
+function draw(){
+ const G=google.maps,pins=D.shops.filter(s=>s.lat!=null&&s.lng!=null),g=new G.Map($('#map'),{center:{lat:23.77,lng:90.4},zoom:12}),box=new G.InfoWindow();
+ pins.forEach(s=>{const k=new G.Marker({map:g,position:{lat:s.lat,lng:s.lng},title:s.name,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillOpacity:1,fillColor:['green','orange','red'][rank(s)],strokeColor:'white'}});
+  k.addListener('click',()=>{box.setContent(`<div style="color:black"><b>${e(s.name)}</b><br>${e(s.owner)}<br>Profit per visit ${tk(stat(s).per)}<br><button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button></div>`);box.open(g,k)})});
  $('#route').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{
-  let at=[p.coords.latitude,p.coords.longitude];
-  const left=pins.filter(s=>(visits(s)==1&&!ordered(s))||D.orders.some(o=>o.shop==s.id&&['Confirmed','Out for Delivery'].includes(o.status)&&o.delivery<=day())),path=[at],out=[];
-  while(left.length){left.sort((a,b)=>L_.distance(at,[a.lat,a.lng])-L_.distance(at,[b.lat,b.lng]));const s=left.shift();at=[s.lat,s.lng];path.push(at);out.push(s)}
-  L.polyline(path).addTo(L_);
-  $('#stops').innerHTML=out.map(s=>`<li>${e(s.name)} <a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a></li>`).join('')||'<li>No visits or deliveries due today.</li>'},()=>alert('Allow location access, then try again.'))}
+  let at={lat:p.coords.latitude,lng:p.coords.longitude};const d=s=>Math.hypot(s.lat-at.lat,(s.lng-at.lng)*.92),path=[at],out=[];
+  const left=pins.filter(s=>(s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!D.orders.some(o=>o.shop==s.id&&real(o)&&month(o.at)))||D.orders.some(o=>o.shop==s.id&&['Confirmed','Out for Delivery'].includes(o.status)&&o.delivery<=day()));
+  while(left.length){left.sort((a,b)=>d(a)-d(b));const s=left.shift();at={lat:s.lat,lng:s.lng};path.push(at);out.push(s)}
+  new G.Polyline({map:g,path});
+  $('#stops').innerHTML=out.map(s=>`<li>${e(s.name)} <a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a></li>`).join('')||'<li>No stops due today.</li>'},()=>alert('Allow location access, then try again.'))}
 load();
 </script>
