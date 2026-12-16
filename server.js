@@ -10,8 +10,8 @@ const T={
  payments:['ord','at','amount'],
  expenses:['at','amount','note'],
  products:['name','price','cost','part','stamp','best'],
- settings:['name','phone','address','target','footer','logo','minprofit']};
-const num=['lat','lng','discount','fee','amount','target','minprofit','price','cost'],int=['shop','ord'];
+ settings:['name','phone','address','target','footer','logo','minprofit','daily']};
+const num=['lat','lng','discount','fee','amount','target','minprofit','daily','price','cost'],int=['shop','ord'];
 const type=c=>num.includes(c)?'double precision':int.includes(c)?'integer':'text';
 async function init(){for(const [t,c] of Object.entries(T)){
  await db.query(`CREATE TABLE IF NOT EXISTS ${t}(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,${c.map(x=>x+' '+type(x))})`);

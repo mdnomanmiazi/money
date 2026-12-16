@@ -34,6 +34,11 @@ input[type=checkbox]{width:22px;height:22px;margin-right:8px;vertical-align:midd
 nav{justify-content:center}nav button{max-width:160px}
 </style>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+.day{border:3px solid #d64541}.day.ok{border-color:#1b9e5a;background:#1b9e5a22}.day b.big{display:block;font:700 30px 'Barlow Semi Condensed'}
+.cal button.win{background:linear-gradient(135deg,#ffe27a,#ffb300);color:#132a36}.cal button.win.on{outline:3px solid #1b9e5a}
+.scroll{overflow-x:auto}
+</style>
 <header>FieldFlow</header>
 <main id="m">Loading</main>
 <nav></nav>
@@ -68,7 +73,7 @@ function home(){
  const rankBy=f=>D.shops.map(s=>[s.name,sum(os.filter(o=>o.shop==s.id),f)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const need=D.visits.filter(v=>month(v.at)).length*min();
  const list=(h,a)=>`<h3>${h}</h3>`+(a.map(x=>`<article>${e(x)}</article>`).join('')||'<p>Nothing now.</p>');
- m.innerHTML=`<div class="hero"><h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress></div>
+ m.innerHTML=`${dayPanel()}<div class="hero"><h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress></div>
  <div class="tiles">${[['Orders today',os.filter(o=>day(new Date(o.at))==day()).length],['Sales this month',tk(sum(mo,o=>calc(o).total))],['Money due',tk(sum(os,o=>Math.max(0,calc(o).due)))]].map(x=>`<article>${x[0]}<b>${x[1]}</b></article>`).join('')}</div>
  <button id="ai">Make today's plan</button><article id="brief" hidden></article>
  <p><b>${gross>=need?'Visits are paying off.':'Collect '+tk(need-gross)+' more order profit to break even on visits.'}</b><br>Order profit ${tk(gross)}, visit cost up to ${tk(need)}. Ask every shop for an order.</p>
@@ -120,7 +125,7 @@ function pay(id,due){const a=+prompt('Amount received',due);if(a>0)save('payment
 function invoice(id){const o=D.orders.find(x=>x.id==id),c=calc(o),s=shop(o.shop),b=D.settings[0]||{};
  m.innerHTML=`${b.logo?`<img src="${e(b.logo)}" style="max-height:70px">`:''}<h2>${e(b.name||'My Business')}</h2><p>${e(b.phone)} ${e(b.address)}</p><p>Invoice INV-${id}, ${day(new Date(o.at))}. Delivery ${e(o.delivery)}</p><p>${e(s.name)}, ${e(s.owner)}, ${e(s.phone)}, ${e(s.address)}</p><table><tr><th>SL<th>Item<th>Qty<th>Price<th>Total</tr>${c.it.map((i,n)=>`<tr><td>${n+1}<td>${e(i.d)}<td>${i.q}<td>${i.p}<td>${i.q*i.p}</tr>`).join('')}</table><p>Subtotal ${tk(c.sub)}<br>Discount ${tk(o.discount)}<br>Delivery ${tk(o.fee)}<br><b>Total ${tk(c.total)}</b><br>Paid ${tk(c.paid)}<br><b>Due ${tk(c.due)}</b></p><p>${e(b.footer)}</p><p style="margin-top:50px">Customer signature ______ Seller signature ______</p><button class="no" onclick="print()">Print or save PDF</button><a class="b no" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}?text=${encodeURIComponent(`${b.name||'Order'} INV-${id}\n${c.it.map(i=>`${i.d} x ${i.q} = ${tk(i.q*i.p)}`).join('\n')}\nTotal ${tk(c.total)}\nDue ${tk(c.due)}\nDelivery ${o.delivery}`)}">Send on WhatsApp</a>`}
 function settings(){const s=D.settings[0]||{};
- m.innerHTML=`<form id="f">${field('name','Business name',s.name)}${field('phone','Phone',s.phone)}${field('address','Address',s.address)}${field('target','Monthly profit target',s.target||100000,'number')}${field('footer','Invoice footer',s.footer)}${field('minprofit','Break-even profit per visit',s.minprofit||500,'number')}<label>Logo (under 1 MB)<input type="file" accept="image/png,image/jpeg" id="logo"></label><button>Save settings</button></form>`;
+ m.innerHTML=`<form id="f">${field('name','Business name',s.name)}${field('phone','Phone',s.phone)}${field('address','Address',s.address)}${field('target','Monthly profit target',s.target||100000,'number')}${field('footer','Invoice footer',s.footer)}${field('daily','Daily profit target',s.daily||5000,'number')}${field('minprofit','Break-even profit per visit',s.minprofit||500,'number')}<label>Logo (under 1 MB)<input type="file" accept="image/png,image/jpeg" id="logo"></label><button>Save settings</button></form>`;
  $('#f').onsubmit=x=>{x.preventDefault();const v={id:s.id,...form(x.target)},file=$('#logo').files[0];if(!file)return save('settings',v);if(file.size>1e6)return alert('Choose a smaller logo.');const r=new FileReader();r.onload=()=>save('settings',{...v,logo:r.result});r.readAsDataURL(file)};products()}
 const label=p=>[p.part,p.name].filter(Boolean).join(' ');
 function topParts(os){const q={};os.forEach(o=>calc(o).it.forEach(i=>q[i.d]=(q[i.d]||0)+i.q));return Object.keys(q).sort((a,b)=>q[b]-q[a])}
@@ -146,10 +151,28 @@ function products(){
  $('#del').onclick=()=>{const ids=picked();if(ids.length&&confirm(`Delete ${ids.length} products? Old orders stay.`))save('bulk',{remove:ids})};
  $('#pf').onsubmit=x=>{x.preventDefault();const v=form(x.target);if(!v.name.trim()&&!v.part.trim())return alert('Enter a part number or description.');v.id=+v.id||D.products.find(p=>keyOf(p)==keyOf(v))?.id;save('products',v)}}
 function editProduct(id){const p=D.products.find(p=>p.id==id),f=$('#pf');for(const k of ['id',...Object.keys(COLS)])f.elements[k].value=p[k]??(k=='best'?'No':'');f.scrollIntoView()}
+const daily=()=>+D.settings[0]?.daily||5000;
+const dkey=x=>day(new Date(x.at));
+function days(mon=day().slice(0,7)){
+ const os=D.orders.filter(real),set=new Set([...os,...D.visits,...D.expenses].map(dkey).filter(d=>d.startsWith(mon)&&d<=day()));
+ if(mon==day().slice(0,7))set.add(day());
+ let debt=0;return[...set].sort().map(d=>{const p=sum(os.filter(o=>dkey(o)==d),o=>calc(o).profit)-sum(D.expenses.filter(x=>dkey(x)==d),x=>+x.amount),need=daily()+debt;debt=Math.max(0,need-p);return{d,p,need,left:debt,win:p>=daily()}})}
+function dayPanel(){
+ const a=days(),t=a[a.length-1],n=Math.ceil(t.left/min()),wins=a.filter(x=>x.win).length;
+ let streak=0;for(const x of [...a].reverse()){if(x.win)streak++;else if(x.d!=day())break}
+ const done=new Set(D.orders.filter(o=>real(o)&&dkey(o)==day()).map(o=>o.shop));
+ const go=D.shops.filter(s=>s.flag!='Bad'&&!done.has(s.id)).sort((x,y)=>rank(x)-rank(y)||stat(y).per-stat(x).per).slice(0,Math.min(n,12));
+ const head=!t.left?'🟢 Target cleared. Great work! Every extra taka is a bonus.':t.win?'🟢 Winner day! '+tk(t.left)+' of old shortfall is left.':'🔴 Warning: today\'s target is not reached yet.';
+ const mp=sum(a,x=>x.p),mt=a.length*daily();
+ return`<article class="day ${t.win||!t.left?'ok':''}"><b>${head}</b><b class="big">${tk(t.left)} remaining</b>Today's profit ${tk(t.p)}. Target ${tk(t.need)} (${tk(daily())} + carried ${tk(t.need-daily())}).<br>
+ ${t.left?`<b>Need ${n} more orders of at least ${tk(min())} profit each.</b>${n>12?' That is a lot of shops for one day. Try bigger orders and better margins.':''}`:''}<br>
+ 🏆 ${wins} winner days this month, streak ${streak}. Month: ${tk(mp)} of ${tk(mt)}.</article>
+ ${go.length?`<h3>Shops to visit next</h3>${go.map(s=>`<article><b>${e(s.name)}</b> ${e(s.area)}<br><button onclick="order(${s.id})">New order</button><button onclick="visit(${s.id})">Log visit</button></article>`).join('')}`:''}
+ <details><summary>Daily report</summary><div class="scroll"><table><tr><th>Day<th>Target<th>Profit<th>Remaining</tr>${[...a].reverse().map(x=>`<tr><td>${x.win?'🏆 ':''}${x.d.slice(5)}<td>${tk(x.need)}<td>${tk(x.p)}<td>${tk(x.left)}</tr>`).join('')}</table></div></details>`}
 function calendar(mon=day().slice(0,7),sel=day()){
  const os=D.orders.filter(o=>real(o)&&day(new Date(o.at)).startsWith(mon)),[y,mm]=mon.split('-').map(Number),on=d=>os.filter(o=>day(new Date(o.at))==d);
  const stats=a=>`${a.length} orders, sales ${tk(sum(a,o=>calc(o).total))}, profit ${tk(sum(a,o=>calc(o).profit))}`;
- m.innerHTML=`<h2>Calendar</h2><input type="month" id="mo" value="${mon}"><article><b>Month total</b><br>${stats(os)}</article><div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(new Date(y,mm-1,1).getDay())}${Array.from({length:new Date(y,mm,0).getDate()},(_,i)=>{const d=mon+'-'+String(i+1).padStart(2,'0'),a=on(d);return`<button class="${d==sel?'on':''}" data-d="${d}"><b>${i+1}</b>${a.length?`<span>${a.length} order</span><span>${Math.round(sum(a,o=>calc(o).total))}</span>`:''}</button>`}).join('')}</div>
+ m.innerHTML=`<h2>Calendar</h2><input type="month" id="mo" value="${mon}"><article><b>Month total</b><br>${stats(os)}</article><div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(new Date(y,mm-1,1).getDay())}${Array.from({length:new Date(y,mm,0).getDate()},(_,i)=>{const d=mon+'-'+String(i+1).padStart(2,'0'),a=on(d);return`<button class="${d==sel?'on':''} ${days(mon).some(x=>x.d==d&&x.win)?'win':''}" data-d="${d}"><b>${i+1}</b>${a.length?`<span>${a.length} order</span><span>${Math.round(sum(a,o=>calc(o).total))}</span>`:''}</button>`}).join('')}</div>
  <h3>${e(sel)}</h3><p>${stats(on(sel))}</p>${on(sel).map(o=>`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>${tk(calc(o).total)}<br><button onclick="invoice(${o.id})">Invoice</button><button onclick="order(${o.shop},${o.id})">Edit order</button></article>`).join('')}`;
  $('#mo').onchange=x=>x.target.value&&calendar(x.target.value,x.target.value+'-01');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>calendar(mon,b.dataset.d))}
