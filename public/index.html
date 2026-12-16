@@ -79,7 +79,7 @@ function home(){
  <p><b>${gross>=need?'Visits are paying off.':'Collect '+tk(need-gross)+' more order profit to break even on visits.'}</b><br>Order profit ${tk(gross)}, visit cost up to ${tk(need)}. Ask every shop for an order.</p>
  ${list('Visit again',again.map(s=>s.name+', '+s.area))}${list('Ask for reorder',reorder.map(s=>s.name))}${list('Collect money',dues.map(o=>shop(o.shop).name+' '+tk(calc(o).due)))}${list('Best shops by profit',top.map(x=>x[0]+' '+tk(x[1])))}
  ${list('Best shops by sales',rankBy(o=>calc(o).total).map(x=>x[0]+' '+tk(x[1])))}${list('Best shops by quantity',rankBy(o=>sum(calc(o).it,i=>i.q)).map(x=>x[0]+' '+x[1]+' units'))}
- <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form>`;
+ <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form><h3>Expense history</h3><p>This month: ${tk(exp)}</p>${expenseList(D.expenses)}`;
  const names=a=>a.slice(0,10).map(s=>`${s.name} (${s.area}, profit per visit ${tk(stat(s).per)})`).join('; ')||'none';
  const facts=`Best-selling parts to push: ${D.products.filter(p=>p.best=='Yes').slice(0,20).map(label).join(', ')||'none'}\nMost ordered parts by quantity: ${topParts(os).slice(0,10).join(', ')||'none'}\nBreak-even per visit: ${tk(min())}\nNet profit this month: ${tk(net)} of ${tk(target)}\nVisit again: ${names(again)}\nAsk reorder: ${names(reorder)}\nCollect: ${dues.slice(0,10).map(o=>shop(o.shop).name+' '+tk(calc(o).due)).join('; ')||'none'}\nTop products: ${[...new Set(mo.flatMap(o=>calc(o).it.map(i=>i.d)))].slice(0,8).join(', ')||'none'}`;
  $('#ai').onclick=async x=>{const b=x.target,out=$('#brief');b.disabled=true;out.hidden=false;out.textContent='Writing your plan…';
@@ -169,23 +169,34 @@ function dayPanel(){
  🏆 ${wins} winner days this month, streak ${streak}. Month: ${tk(mp)} of ${tk(mt)}.</article>
  ${go.length?`<h3>Shops to visit next</h3>${go.map(s=>`<article><b>${e(s.name)}</b> ${e(s.area)}<br><button onclick="order(${s.id})">New order</button><button onclick="visit(${s.id})">Log visit</button></article>`).join('')}`:''}
  <details><summary>Daily report</summary><div class="scroll"><table><tr><th>Day<th>Target<th>Profit<th>Remaining</tr>${[...a].reverse().map(x=>`<tr><td>${x.win?'🏆 ':''}${x.d.slice(5)}<td>${tk(x.need)}<td>${tk(x.p)}<td>${tk(x.left)}</tr>`).join('')}</table></div></details>`}
+function expenseList(a){const g={};a.forEach(x=>(g[dkey(x)]=g[dkey(x)]||[]).push(x));
+ return Object.keys(g).sort().reverse().map(d=>`<article><b>${d}: ${tk(sum(g[d],x=>+x.amount))}</b><br>${g[d].map(x=>`${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} ${e(x.note||'No details')}: ${tk(+x.amount)}`).join('<br>')}</article>`).join('')||'<p>No expenses recorded.</p>'}
 function calendar(mon=day().slice(0,7),sel=day()){
  const os=D.orders.filter(o=>real(o)&&day(new Date(o.at)).startsWith(mon)),[y,mm]=mon.split('-').map(Number),on=d=>os.filter(o=>day(new Date(o.at))==d);
  const stats=a=>`${a.length} orders, sales ${tk(sum(a,o=>calc(o).total))}, profit ${tk(sum(a,o=>calc(o).profit))}`;
  m.innerHTML=`<h2>Calendar</h2><input type="month" id="mo" value="${mon}"><article><b>Month total</b><br>${stats(os)}</article><div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(new Date(y,mm-1,1).getDay())}${Array.from({length:new Date(y,mm,0).getDate()},(_,i)=>{const d=mon+'-'+String(i+1).padStart(2,'0'),a=on(d);return`<button class="${d==sel?'on':''} ${days(mon).some(x=>x.d==d&&x.win)?'win':''}" data-d="${d}"><b>${i+1}</b>${a.length?`<span>${a.length} order</span><span>${Math.round(sum(a,o=>calc(o).total))}</span>`:''}</button>`}).join('')}</div>
- <h3>${e(sel)}</h3><p>${stats(on(sel))}</p>${on(sel).map(o=>`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>${tk(calc(o).total)}<br><button onclick="invoice(${o.id})">Invoice</button><button onclick="order(${o.shop},${o.id})">Edit order</button></article>`).join('')}`;
+ <h3>${e(sel)}</h3><p>${stats(on(sel))}</p><b>Expenses</b>${expenseList(D.expenses.filter(x=>dkey(x)==sel))}${on(sel).map(o=>`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>${tk(calc(o).total)}<br><button onclick="invoice(${o.id})">Invoice</button><button onclick="order(${o.shop},${o.id})">Edit order</button></article>`).join('')}`;
  $('#mo').onchange=x=>x.target.value&&calendar(x.target.value,x.target.value+'-01');
  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>calendar(mon,b.dataset.d))}
 function map(){
- m.innerHTML='<div id="map" style="height:60vh">Loading map</div><p>Green: Good. Red: Bad. Orange: others.</p><button id="route">Plan today\'s route</button><ol id="stops"></ol>';
+ m.innerHTML='<div id="map" style="height:60vh">Loading map</div><p>Green: Good. Red: Bad. Orange: others.</p><button id="route">Plan today\'s route</button><ol id="stops"></ol><h3>Nearby shops</h3><div id="near">Finding your location…</div>';
  if(!D.mapsKey)return $('#map').textContent='Add GOOGLE_MAPS_KEY in Coolify and redeploy.';
  if(window.google?.maps?.Map)return draw();
  window.gready=()=>{if(tab=='Map'&&$('#map'))draw()};
  if(!$('#gm')){const s=document.createElement('script');s.id='gm';s.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=gready&key='+encodeURIComponent(D.mapsKey);s.onerror=()=>{s.remove();alert('Map did not load. Check internet.')};document.head.append(s)}}
+const shopIcon=c=>({url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="${c}" stroke="white" stroke-width="2"/><path fill="white" d="M9 9h18l2 7H7zM9 18h18v10H20v-6h-4v6H9z"/></svg>`),scaledSize:new google.maps.Size(36,36),anchor:new google.maps.Point(18,18)});
 function draw(){
  const G=google.maps,pins=D.shops.filter(s=>s.lat!=null&&s.lng!=null),g=new G.Map($('#map'),{center:{lat:23.77,lng:90.4},zoom:12}),box=new G.InfoWindow();
- pins.forEach(s=>{const k=new G.Marker({map:g,position:{lat:s.lat,lng:s.lng},title:s.name,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillOpacity:1,fillColor:['green','orange','red'][rank(s)],strokeColor:'white'}});
+ pins.forEach(s=>{const k=new G.Marker({map:g,position:{lat:s.lat,lng:s.lng},title:s.name,icon:shopIcon(['#1b9e5a','#f08c00','#d64541'][rank(s)])});
   k.addListener('click',()=>{box.setContent(`<div style="color:black"><b>${e(s.name)}</b><br>${e(s.owner)}<br>Profit per visit ${tk(stat(s).per)}<br><button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button></div>`);box.open(g,k)})});
+ let me;const near=$('#near');
+ const km=(a,s)=>{const r=Math.PI/180,x=Math.sin((s.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(s.lat*r)*Math.sin((s.lng-a.lng)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+ const id=navigator.geolocation.watchPosition(p=>{
+  if(!near.isConnected)return navigator.geolocation.clearWatch(id);
+  const at={lat:p.coords.latitude,lng:p.coords.longitude};
+  if(!me){me=new G.Marker({map:g,position:at,title:'You are here',zIndex:999,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillColor:'#1a73e8',fillOpacity:1,strokeColor:'white',strokeWeight:3}});g.setCenter(at);g.setZoom(15)}else me.setPosition(at);
+  near.innerHTML=pins.map(s=>[km(at,s),s]).sort((a,b)=>a[0]-b[0]).slice(0,10).map(([d,s])=>`<article class="${e(s.flag)}"><b>${e(s.name)}</b> ${d.toFixed(1)} km<br><a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a><button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button></article>`).join('')||'<p>No shops have a saved location yet.</p>'},
+  ()=>near.textContent='Allow location access to see nearby shops.',{enableHighAccuracy:true});
  $('#route').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{
   let at={lat:p.coords.latitude,lng:p.coords.longitude};const d=s=>Math.hypot(s.lat-at.lat,(s.lng-at.lng)*.92),path=[at],out=[];
   const left=pins.filter(s=>(s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!D.orders.some(o=>o.shop==s.id&&real(o)&&month(o.at)))||D.orders.some(o=>o.shop==s.id&&['Confirmed','Out for Delivery'].includes(o.status)&&o.delivery<=day()));
