@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldFlow</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldFlow</title><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0d3b4c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&family=Hind+Siliguri:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:#eef2f4;--card:#fff;--ink:#132a36;--mut:#5b6f79;--line:#d5dee2;--deep:#0d3b4c;--sig:#ffc21c}
@@ -39,7 +39,12 @@ nav{justify-content:center}nav button{max-width:160px}
 .cal button.win{background:linear-gradient(135deg,#ffe27a,#ffb300);color:#132a36}.cal button.win.on{outline:3px solid #1b9e5a}
 .scroll{overflow-x:auto}
 </style>
-<header>FieldFlow</header>
+<style>
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:36px;height:36px}
+.quote{margin:12px 0 4px;font-size:22px;color:var(--sig)}header p{font:400 15px Barlow,'Hind Siliguri',sans-serif;margin:4px 0}
+.hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px;font:400 13px Barlow,sans-serif}.hud div{background:#ffffff1a;border-radius:10px;padding:8px}.hud b{display:block;font-size:19px}
+</style>
+<header></header>
 <main id="m">Loading</main>
 <nav></nav>
 <script>
@@ -62,7 +67,16 @@ const rank=s=>s.flag=='Good'?0:s.flag=='Bad'?2:1;
 async function load(){D=await(await fetch('/api/data')).json();show(tab)}
 const field=(n,label,v='',type='text')=>`<label>${label}<input name="${n}" type="${type}" step="any" value="${e(v)}"></label>`;
 const form=f=>Object.fromEntries(new FormData(f));
-function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Calendar','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Calendar:calendar,Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
+let tips;
+function hud(t){
+ const brand='<div class="brand"><img src="/icon.svg" alt="">FieldFlow</div>';
+ if(t!='Home')return $('header').innerHTML=brand;
+ const a=days(),d=a[a.length-1],mp=sum(a,x=>x.p),target=+D.settings[0]?.target||100000,spent=x=>sum(D.expenses.filter(x),v=>+v.amount),lines=(tips||'Loading today\'s motivation…').split('\n').filter(Boolean);
+ const top=topParts(D.orders.filter(o=>real(o)&&month(o.at))).slice(0,3).join(', ')||'No sales yet';
+ $('header').innerHTML=brand+`<div class="quote">${e(lines[0])}</div>${lines[1]?`<p>📈 Sell more: ${e(lines[1])}</p>`:''}${lines[2]?`<p>🤝 Convince: ${e(lines[2])}</p>`:''}<div class="hud">${[['Month balance to do',tk(Math.max(0,target-mp))],['Break-even left today',tk(d.left)],['Carried from before',tk(d.need-daily())],['Expense today',tk(spent(x=>dkey(x)==day()))],['Expense this month',tk(spent(x=>month(x.at)))],['Top selling parts',top]].map(x=>`<div>${x[0]}<b>${e(x[1])}</b></div>`).join('')}</div>`}
+let asked;
+async function motivate(){if(asked==day())return;asked=day();try{const r=await fetch('/api/quote');if(!r.ok)throw 0;tips=(await r.json()).text}catch{tips='Keep going, one shop at a time.'}if(tab=='Home')hud('Home')}
+function show(t){tab=t;hud(t);motivate();$('nav').innerHTML=['Home','Shops','Calendar','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Calendar:calendar,Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
 function home(){
  const os=D.orders.filter(real),mo=os.filter(o=>month(o.at)),gross=sum(mo,o=>calc(o).profit),exp=sum(D.expenses.filter(x=>month(x.at)),x=>+x.amount),net=gross-exp,target=+D.settings[0]?.target||100000;
  const again=D.shops.filter(s=>s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
@@ -204,4 +218,5 @@ function draw(){
   new G.Polyline({map:g,path});
   $('#stops').innerHTML=out.map(s=>`<li>${e(s.name)} <a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a></li>`).join('')||'<li>No stops due today.</li>'},()=>alert('Allow location access, then try again.'))}
 load();
+navigator.serviceWorker?.register('/sw.js');
 </script>

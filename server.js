@@ -10,6 +10,7 @@ const T={
  payments:['ord','at','amount'],
  expenses:['at','amount','note'],
  products:['name','price','cost','part','stamp','best'],
+ quotes:['at','text'],
  settings:['name','phone','address','target','footer','logo','minprofit','daily']};
 const num=['lat','lng','discount','fee','amount','target','minprofit','daily','price','cost'],int=['shop','ord'];
 const type=c=>num.includes(c)?'double precision':int.includes(c)?'integer':'text';
@@ -17,13 +18,28 @@ async function init(){for(const [t,c] of Object.entries(T)){
  await db.query(`CREATE TABLE IF NOT EXISTS ${t}(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,${c.map(x=>x+' '+type(x))})`);
  for(const x of c)await db.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS ${x} ${type(x)}`);
  await db.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`)}}
+const FALLBACK='Small steady steps build a strong business.\nAsk every shop one clear question: what will run out first?\nShow the customer what they save in time and returns.';
+let pending;
+async function quote(){
+ const d=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Dhaka'});
+ const old=(await db.query('SELECT text FROM quotes WHERE at=$1 LIMIT 1',[d])).rows[0];if(old)return old.text;
+ const id=(await db.query('INSERT INTO quotes(at,text) VALUES($1,$2) RETURNING id',[d,FALLBACK])).rows[0].id;
+ if(!process.env.AI_API_KEY)return FALLBACK;
+ try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+(process.env.AI_MODEL||'gemini-3.8-flash')+':generateContent',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-goog-api-key':process.env.AI_API_KEY},
+  body:JSON.stringify({contents:[{parts:[{text:'For an auto parts field seller, write exactly 3 short plain lines, under 15 words each, no labels: an original motivational line, a tip to sell more, an honest tip to convince a shop owner.'}]}]})});
+  if(!r.ok)throw Error('AI '+r.status);const text=(await r.json()).candidates[0].content.parts.map(p=>p.text||'').join('').trim();
+  if(!text)return FALLBACK;await db.query('UPDATE quotes SET text=$1 WHERE id=$2',[text,id]);return text
+ }catch(e){console.error(e.message);return FALLBACK}}
+const FILES={'/manifest.json':'application/manifest+json','/sw.js':'text/javascript','/icon.svg':'image/svg+xml','/icon-192.png':'image/png','/icon-512.png':'image/png'};
 const hash=s=>crypto.createHash('sha256').update(s).digest();
 const app=http.createServer(async(req,res)=>{
  const send=(code,body,type='application/json')=>{res.writeHead(code,{'Content-Type':type});res.end(body)};
  if(req.url==='/api/health')return send(200,'{"ok":true}');
+ if(Object.hasOwn(FILES,req.url))return send(200,fs.readFileSync(path.join(__dirname,'public',req.url)),FILES[req.url]);
  const given=Buffer.from((req.headers.authorization||'').slice(6),'base64').toString().split(':').slice(1).join(':');
  if(!crypto.timingSafeEqual(hash(given),hash(PASS))){res.writeHead(401,{'WWW-Authenticate':'Basic realm="FieldFlow"'});return res.end('Login required')}
  if(req.method==='GET'&&req.url==='/')return send(200,fs.readFileSync(path.join(__dirname,'public/index.html')),'text/html; charset=utf-8');
+ if(req.method==='GET'&&req.url==='/api/quote'){try{pending=pending||quote().finally(()=>pending=null);return send(200,JSON.stringify({text:await pending}))}catch(e){console.error(e.message);return send(500,'{}')}}
  if(req.method==='GET'&&req.url==='/api/data'){try{const out={};for(const t in T)out[t]=(await db.query(`SELECT * FROM ${t} ORDER BY id`)).rows;out.mapsKey=process.env.GOOGLE_MAPS_KEY||'';return send(200,JSON.stringify(out))}catch(e){console.error(e);return send(500,'{}')}}
  if(req.method==='POST'&&req.url==='/api/brief'&&String(req.headers['content-type']).startsWith('application/json')){
   let q='';for await(const d of req){q+=d;if(q.length>2e4)return send(413,'{}')}
