@@ -23,6 +23,17 @@ nav button.on{background:var(--sig);color:#132a36}
 #brief{white-space:pre-wrap}
 @media print{nav,header,.no{display:none}body{background:#fff;color:#000}table{background:#fff}}
 </style>
+<style>
+body{max-width:960px}h2,h3{border-left:5px solid var(--sig);padding-left:10px}
+.hero{background:linear-gradient(135deg,#0d3b4c,#14667a)}progress{appearance:none;border:0;border-radius:9px;overflow:hidden;background:#fff3}progress::-webkit-progress-bar{background:#fff3}progress::-webkit-progress-value{background:var(--sig)}
+.tiles,.cal,.r{display:grid;gap:8px}.tiles{grid-template-columns:repeat(3,1fr);margin:10px 0}.tiles article{margin:0}.tiles b{display:block;font:700 24px 'Barlow Semi Condensed'}
+.cal{grid-template-columns:repeat(7,1fr)}.cal button{margin:0;padding:6px 2px;min-height:64px;flex-direction:column;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:12px}.cal button.on{background:var(--sig);color:#132a36}
+.r{grid-template-columns:1fr 1fr 1fr}.r input:first-child{grid-column:1/-1}
+#rec button{background:var(--card);color:var(--ink);border:1px solid var(--sig)}
+input[type=checkbox]{width:22px;height:22px;margin-right:8px;vertical-align:middle}
+nav{justify-content:center}nav button{max-width:160px}
+</style>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <header>FieldFlow</header>
 <main id="m">Loading</main>
 <nav></nav>
@@ -46,7 +57,7 @@ const rank=s=>s.flag=='Good'?0:s.flag=='Bad'?2:1;
 async function load(){D=await(await fetch('/api/data')).json();show(tab)}
 const field=(n,label,v='',type='text')=>`<label>${label}<input name="${n}" type="${type}" step="any" value="${e(v)}"></label>`;
 const form=f=>Object.fromEntries(new FormData(f));
-function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
+function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Calendar','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Calendar:calendar,Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
 function home(){
  const os=D.orders.filter(real),mo=os.filter(o=>month(o.at)),gross=sum(mo,o=>calc(o).profit),exp=sum(D.expenses.filter(x=>month(x.at)),x=>+x.amount),net=gross-exp,target=+D.settings[0]?.target||100000;
  const again=D.shops.filter(s=>s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
@@ -58,13 +69,14 @@ function home(){
  const need=D.visits.filter(v=>month(v.at)).length*min();
  const list=(h,a)=>`<h3>${h}</h3>`+(a.map(x=>`<article>${e(x)}</article>`).join('')||'<p>Nothing now.</p>');
  m.innerHTML=`<div class="hero"><h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress></div>
+ <div class="tiles">${[['Orders today',os.filter(o=>day(new Date(o.at))==day()).length],['Sales this month',tk(sum(mo,o=>calc(o).total))],['Money due',tk(sum(os,o=>Math.max(0,calc(o).due)))]].map(x=>`<article>${x[0]}<b>${x[1]}</b></article>`).join('')}</div>
  <button id="ai">Make today's plan</button><article id="brief" hidden></article>
  <p><b>${gross>=need?'Visits are paying off.':'Collect '+tk(need-gross)+' more order profit to break even on visits.'}</b><br>Order profit ${tk(gross)}, visit cost up to ${tk(need)}. Ask every shop for an order.</p>
  ${list('Visit again',again.map(s=>s.name+', '+s.area))}${list('Ask for reorder',reorder.map(s=>s.name))}${list('Collect money',dues.map(o=>shop(o.shop).name+' '+tk(calc(o).due)))}${list('Best shops by profit',top.map(x=>x[0]+' '+tk(x[1])))}
  ${list('Best shops by sales',rankBy(o=>calc(o).total).map(x=>x[0]+' '+tk(x[1])))}${list('Best shops by quantity',rankBy(o=>sum(calc(o).it,i=>i.q)).map(x=>x[0]+' '+x[1]+' units'))}
  <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form>`;
  const names=a=>a.slice(0,10).map(s=>`${s.name} (${s.area}, profit per visit ${tk(stat(s).per)})`).join('; ')||'none';
- const facts=`Break-even per visit: ${tk(min())}\nNet profit this month: ${tk(net)} of ${tk(target)}\nVisit again: ${names(again)}\nAsk reorder: ${names(reorder)}\nCollect: ${dues.slice(0,10).map(o=>shop(o.shop).name+' '+tk(calc(o).due)).join('; ')||'none'}\nTop products: ${[...new Set(mo.flatMap(o=>calc(o).it.map(i=>i.d)))].slice(0,8).join(', ')||'none'}`;
+ const facts=`Best-selling parts to push: ${D.products.filter(p=>p.best=='Yes').slice(0,20).map(label).join(', ')||'none'}\nMost ordered parts by quantity: ${topParts(os).slice(0,10).join(', ')||'none'}\nBreak-even per visit: ${tk(min())}\nNet profit this month: ${tk(net)} of ${tk(target)}\nVisit again: ${names(again)}\nAsk reorder: ${names(reorder)}\nCollect: ${dues.slice(0,10).map(o=>shop(o.shop).name+' '+tk(calc(o).due)).join('; ')||'none'}\nTop products: ${[...new Set(mo.flatMap(o=>calc(o).it.map(i=>i.d)))].slice(0,8).join(', ')||'none'}`;
  $('#ai').onclick=async x=>{const b=x.target,out=$('#brief');b.disabled=true;out.hidden=false;out.textContent='Writing your plan…';
   try{const r=await fetch('/api/brief',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({facts})});if(!r.ok)throw 0;out.textContent=(await r.json()).text||facts}catch{out.textContent='AI is not available now. Your facts:\n'+facts}
   b.disabled=false}}
@@ -85,13 +97,19 @@ function order(id,oid){
  const old=D.orders.find(o=>o.id==oid),best={};
  D.orders.filter(real).forEach(o=>calc(o).it.forEach(i=>best[i.d]=(best[i.d]||0)+i.q*(i.p-i.c)));
  const ideas=Object.keys(best).sort((a,b)=>best[b]-best[a]).slice(0,3).join(', ');
- m.innerHTML=`<h2>${old?'Edit INV-'+oid:'Order for '+e(shop(id).name)}</h2><form id="f"><datalist id="pl">${D.products.map(p=>`<option value="${e(p.name)}">`).join('')}</datalist><div id="rows"></div><button type="button" id="add">Add item</button>${field('discount','Discount',old?.discount||0,'number')}${field('fee','Delivery charge',old?.fee||0,'number')}${old?'':field('adv','Advance paid',0,'number')}${field('delivery','Delivery date',old?.delivery||day(),'date')}<p id="sum"></p><button>${old?'Save changes':'Confirm order'}</button></form>`;
+ m.innerHTML=`<h2>${old?'Edit INV-'+oid:'Order for '+e(shop(id).name)}</h2><form id="f"><datalist id="pl">${D.products.map(p=>`<option value="${e([p.part,p.stamp,p.name].filter(Boolean).join(' | '))}">`).join('')}</datalist><p>Tap to add. ⭐ means push this part.</p><div id="rec"></div><div id="rows"></div><button type="button" id="add">Add item</button>${field('discount','Discount',old?.discount||0,'number')}${field('fee','Delivery charge',old?.fee||0,'number')}${old?'':field('adv','Advance paid',0,'number')}${field('delivery','Delivery date',old?.delivery||day(),'date')}<p id="sum"></p><button>${old?'Save changes':'Confirm order'}</button></form>`;
  const f=$('#f'),rows=()=>[...document.querySelectorAll('.r')].map(r=>{const [d,q,p,c]=[...r.querySelectorAll('input')].map(i=>i.value);return{d,q:+q,p:+p,c:+c}}).filter(i=>i.d&&i.q>0);
  const profit=()=>sum(rows(),i=>i.q*(i.p-i.c))-f.discount.value+ +f.fee.value;
  const update=()=>{const t=sum(rows(),i=>i.q*i.p)-f.discount.value+ +f.fee.value,p=profit();$('#sum').innerHTML=e(`Total ${tk(t)}, profit ${tk(p)}. `)+(p<min()?`<b>Ask for more: ${e(tk(min()-p))} profit short of break-even.${ideas?' Offer: '+e(ideas):''}</b>`:'<b>Break-even reached.</b>')};
  const add=(i={})=>{$('#rows').insertAdjacentHTML('beforeend',`<article class="r">${[['d','Item name','text'],['q','Quantity'],['p','Selling price'],['c','Buy cost (private)']].map(([k,h,t='number'])=>`<input ${k=='d'?'list="pl"':''} type="${t}" step="any" placeholder="${h}" value="${e(i[k])}">`).join('')}<button type="button" onclick="const f=this.form;this.parentNode.remove();f.dispatchEvent(new Event('input'))">Remove</button></article>`)};
  (old?calc(old).it:[{}]).forEach(add);$('#add').onclick=()=>add();f.oninput=update;update();
- f.onchange=x=>{const p=x.target.getAttribute('list')&&D.products.find(p=>p.name==x.target.value);if(!p)return;const i=x.target.parentNode.querySelectorAll('input');i[2].value=p.price;i[3].value=p.cost;update()};
+ const find=v=>{v=v.trim().toLowerCase();return v&&D.products.find(p=>[[p.part,p.stamp,p.name].filter(Boolean).join(' | '),p.part,p.stamp,p.name,label(p)].some(k=>String(k??'').toLowerCase()==v))};
+ f.onchange=x=>{const p=x.target.getAttribute('list')&&find(x.target.value);if(!p)return;const i=x.target.parentNode.querySelectorAll('input');i[0].value=label(p);i[1].value=i[1].value||1;i[2].value=p.price??'';i[3].value=p.cost??'';update()};
+ const mine=topParts(D.orders.filter(o=>o.shop==id&&real(o))),push=D.products.filter(p=>p.best=='Yes').map(label),rec=[...new Set([...mine.slice(0,5),...push,...topParts(D.orders.filter(real))])].slice(0,12);
+ $('#rec').innerHTML=rec.map((n,k)=>`<button type="button" data-k="${k}">${push.includes(n)?'⭐ ':''}${e(n)}</button>`).join('')||'Upload products in Settings to see suggestions.';
+ $('#rec').onclick=x=>{const b=x.target.closest('[data-k]');if(!b)return;const n=rec[b.dataset.k],p=find(n)||D.orders.flatMap(o=>calc(o).it).reverse().find(i=>i.d==n),p2=p&&(p.price!==undefined?{p:p.price,c:p.cost}:p);
+  const row=[...document.querySelectorAll('.r input:first-child')].find(i=>i.value==n);
+  if(row){const q=row.parentNode.querySelectorAll('input')[1];q.value=+q.value+1}else{document.querySelectorAll('.r').forEach(r=>{if(!r.querySelector('input').value)r.remove()});add({d:n,q:1,p:p2?.p,c:p2?.c})}update()};
  f.onsubmit=async x=>{x.preventDefault();if(busy)return;const it=rows();if(!it.length)return alert('Add an item with a name and quantity.');
   if(profit()<min()&&!confirm('Profit is below break-even. Save anyway?'))return;
   const v=form(f),b={delivery:v.delivery,discount:+v.discount,fee:+v.fee,items:JSON.stringify(it)};tab='Orders';
@@ -104,9 +122,37 @@ function invoice(id){const o=D.orders.find(x=>x.id==id),c=calc(o),s=shop(o.shop)
 function settings(){const s=D.settings[0]||{};
  m.innerHTML=`<form id="f">${field('name','Business name',s.name)}${field('phone','Phone',s.phone)}${field('address','Address',s.address)}${field('target','Monthly profit target',s.target||100000,'number')}${field('footer','Invoice footer',s.footer)}${field('minprofit','Break-even profit per visit',s.minprofit||500,'number')}<label>Logo (under 1 MB)<input type="file" accept="image/png,image/jpeg" id="logo"></label><button>Save settings</button></form>`;
  $('#f').onsubmit=x=>{x.preventDefault();const v={id:s.id,...form(x.target)},file=$('#logo').files[0];if(!file)return save('settings',v);if(file.size>1e6)return alert('Choose a smaller logo.');const r=new FileReader();r.onload=()=>save('settings',{...v,logo:r.result});r.readAsDataURL(file)};products()}
+const label=p=>[p.part,p.name].filter(Boolean).join(' ');
+function topParts(os){const q={};os.forEach(o=>calc(o).it.forEach(i=>q[i.d]=(q[i.d]||0)+i.q));return Object.keys(q).sort((a,b)=>q[b]-q[a])}
+const COLS={part:'Part Number',stamp:'Stamping Number',name:'Description',price:'Selling Price',cost:'Buy Cost',best:'Best Selling (yes/no)'};
+const keyOf=p=>String(p.part||p.name).trim().toLowerCase();
+function template(){const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet([Object.values(COLS)]),'Products');XLSX.writeFile(w,'fieldflow-products.xlsx')}
+async function upload(file){if(!file)return;try{
+ const w=XLSX.read(await file.arrayBuffer()),data=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{defval:''}),old=new Map(D.products.map(p=>[keyOf(p),p.id])),out=new Map();
+ for(const x of data){const r={};for(const [k,h] of Object.entries(COLS)){const v=String(x[h]??'').trim();if(v==='')continue;
+   r[k]=k=='price'||k=='cost'?Number(v.replace(/,/g,'')):k=='best'?(/^y/i.test(v)?'Yes':'No'):v;if(Number.isNaN(r[k]))throw Error('Price is not a number: '+v)}
+  if(!r.part&&!r.name)continue;const key=keyOf(r);out.set(key,{id:old.get(key),...r})}
+ if(!out.size)return alert('No products found. Use the downloaded format.');
+ if(confirm(`Upload ${out.size} products?`))await save('bulk',{rows:[...out.values()]})}catch(x){alert('Could not read the file. '+x.message)}}
 function products(){
- m.insertAdjacentHTML('beforeend',`<h3>Products</h3><form id="pf">${field('name','Product name')}${field('price','Selling price','','number')}${field('cost','Buy cost (private)','','number')}<button>Save product</button></form>${D.products.map(p=>`<article>${e(p.name)}: sell ${tk(p.price)}, buy ${tk(p.cost)}</article>`).join('')}`);
- $('#pf').onsubmit=x=>{x.preventDefault();const v=form(x.target);if(!v.name.trim())return alert('Enter the product name.');save('products',{id:D.products.find(p=>p.name==v.name)?.id,...v})}}
+ m.insertAdjacentHTML('beforeend',`<h3>Products (${D.products.length})</h3><button onclick="template()">Download Excel format</button><label>Upload Excel<input type="file" id="xl" accept=".xlsx,.xls,.csv"></label>
+ <form id="pf"><input type="hidden" name="id">${['part','stamp','name','price','cost'].map(k=>field(k,COLS[k],'',k=='price'||k=='cost'?'number':'text')).join('')}<label>Best selling<select name="best"><option>No</option><option>Yes</option></select></label><button>Save product</button></form>
+ <input id="ps" placeholder="Search products"><button id="all">Select all shown</button><button id="best">Mark best selling</button><button id="del">Delete selected</button><div id="pl2"></div>`);
+ const picked=()=>[...document.querySelectorAll('.pick:checked')].map(x=>+x.value);
+ const draw=()=>$('#pl2').innerHTML=D.products.filter(p=>[p.part,p.stamp,p.name].join(' ').toLowerCase().includes($('#ps').value.toLowerCase())).map(p=>`<article><input type="checkbox" class="pick" value="${p.id}"><b>${e(label(p))}</b> ${p.best=='Yes'?'⭐':''}<br><small>Stamping ${e(p.stamp)}, sell ${tk(p.price)}, buy ${tk(p.cost)}</small><br><button onclick="editProduct(${p.id})">Edit</button></article>`).join('');
+ $('#ps').oninput=draw;draw();$('#xl').onchange=x=>upload(x.target.files[0]);
+ $('#all').onclick=()=>document.querySelectorAll('.pick').forEach(x=>x.checked=true);
+ $('#best').onclick=()=>{const ids=picked();if(ids.length)save('bulk',{rows:ids.map(id=>({id,best:'Yes'}))})};
+ $('#del').onclick=()=>{const ids=picked();if(ids.length&&confirm(`Delete ${ids.length} products? Old orders stay.`))save('bulk',{remove:ids})};
+ $('#pf').onsubmit=x=>{x.preventDefault();const v=form(x.target);if(!v.name.trim()&&!v.part.trim())return alert('Enter a part number or description.');v.id=+v.id||D.products.find(p=>keyOf(p)==keyOf(v))?.id;save('products',v)}}
+function editProduct(id){const p=D.products.find(p=>p.id==id),f=$('#pf');for(const k of ['id',...Object.keys(COLS)])f.elements[k].value=p[k]??(k=='best'?'No':'');f.scrollIntoView()}
+function calendar(mon=day().slice(0,7),sel=day()){
+ const os=D.orders.filter(o=>real(o)&&day(new Date(o.at)).startsWith(mon)),[y,mm]=mon.split('-').map(Number),on=d=>os.filter(o=>day(new Date(o.at))==d);
+ const stats=a=>`${a.length} orders, sales ${tk(sum(a,o=>calc(o).total))}, profit ${tk(sum(a,o=>calc(o).profit))}`;
+ m.innerHTML=`<h2>Calendar</h2><input type="month" id="mo" value="${mon}"><article><b>Month total</b><br>${stats(os)}</article><div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(new Date(y,mm-1,1).getDay())}${Array.from({length:new Date(y,mm,0).getDate()},(_,i)=>{const d=mon+'-'+String(i+1).padStart(2,'0'),a=on(d);return`<button class="${d==sel?'on':''}" data-d="${d}"><b>${i+1}</b>${a.length?`<span>${a.length} order</span><span>${Math.round(sum(a,o=>calc(o).total))}</span>`:''}</button>`}).join('')}</div>
+ <h3>${e(sel)}</h3><p>${stats(on(sel))}</p>${on(sel).map(o=>`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>${tk(calc(o).total)}<br><button onclick="invoice(${o.id})">Invoice</button><button onclick="order(${o.shop},${o.id})">Edit order</button></article>`).join('')}`;
+ $('#mo').onchange=x=>x.target.value&&calendar(x.target.value,x.target.value+'-01');
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>calendar(mon,b.dataset.d))}
 function map(){
  m.innerHTML='<div id="map" style="height:60vh">Loading map</div><p>Green: Good. Red: Bad. Orange: others.</p><button id="route">Plan today\'s route</button><ol id="stops"></ol>';
  if(!D.mapsKey)return $('#map').textContent='Add GOOGLE_MAPS_KEY in Coolify and redeploy.';

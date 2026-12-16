@@ -9,7 +9,7 @@ const T={
  orders:['shop','at','delivery','status','discount','fee','items'],
  payments:['ord','at','amount'],
  expenses:['at','amount','note'],
- products:['name','price','cost'],
+ products:['name','price','cost','part','stamp','best'],
  settings:['name','phone','address','target','footer','logo','minprofit']};
 const num=['lat','lng','discount','fee','amount','target','minprofit','price','cost'],int=['shop','ord'];
 const type=c=>num.includes(c)?'double precision':int.includes(c)?'integer':'text';
@@ -33,6 +33,15 @@ const app=http.createServer(async(req,res)=>{
    body:JSON.stringify({systemInstruction:{parts:[{text:'You coach an auto parts field seller in Dhaka. From the facts, write a short plain-text plan for today: who to visit, what to offer, money to collect. Simple English. Use only the facts. Each visit should earn the break-even profit.'}]},contents:[{role:'user',parts:[{text:JSON.parse(q).facts}]}]})});
    if(!r.ok)throw Error('AI '+r.status);const j=await r.json();return send(200,JSON.stringify({text:(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')}))}
   catch(e){console.error(e.message);return send(502,'{}')}}
+ if(req.method==='POST'&&req.url==='/api/bulk'&&String(req.headers['content-type']).startsWith('application/json')){
+  let c;try{let q='';for await(const d of req){q+=d;if(q.length>2e6)throw Error('too big')}
+   const {rows=[],remove=[]}=JSON.parse(q);c=await db.connect();await c.query('BEGIN');
+   if(remove.length)await c.query('DELETE FROM products WHERE id=ANY($1::int[])',[remove]);
+   for(const r of rows){const cols=T.products.filter(k=>k in r),v=cols.map(k=>r[k]===''&&type(k)!=='text'?null:r[k]);
+    if(r.id)await c.query(`UPDATE products SET ${cols.map((k,i)=>k+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...v,r.id]);
+    else await c.query(`INSERT INTO products(${cols}) VALUES(${cols.map((k,i)=>'$'+(i+1))})`,v)}
+   await c.query('COMMIT');return send(200,'{}')
+  }catch(e){console.error(e.message);if(c)await c.query('ROLLBACK');return send(400,'{}')}finally{c?.release()}}
  const t=req.url.split('/')[2];
  if(req.method!=='POST'||!Object.hasOwn(T,t)||!String(req.headers['content-type']).startsWith('application/json'))return send(404,'{}');
  let raw='';
