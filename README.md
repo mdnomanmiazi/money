@@ -22,3 +22,6 @@ Never commit passwords. Back up your database regularly.
 
 ## Google Maps
 In Google Cloud, enable billing and the Maps JavaScript API, create a key, restrict it to your domain and that API, then set GOOGLE_MAPS_KEY in Coolify.
+
+## AI daily plan
+Get a Gemini API key from https://aistudio.google.com/api-keys and set AI_API_KEY. Optional AI_MODEL (default gemini-3.8-flash). Shop names, areas and amounts are sent to Google. On the free tier Google may use them to improve its products.

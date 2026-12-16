@@ -25,6 +25,14 @@ const app=http.createServer(async(req,res)=>{
  if(!crypto.timingSafeEqual(hash(given),hash(PASS))){res.writeHead(401,{'WWW-Authenticate':'Basic realm="FieldFlow"'});return res.end('Login required')}
  if(req.method==='GET'&&req.url==='/')return send(200,fs.readFileSync(path.join(__dirname,'public/index.html')),'text/html; charset=utf-8');
  if(req.method==='GET'&&req.url==='/api/data'){try{const out={};for(const t in T)out[t]=(await db.query(`SELECT * FROM ${t} ORDER BY id`)).rows;out.mapsKey=process.env.GOOGLE_MAPS_KEY||'';return send(200,JSON.stringify(out))}catch(e){console.error(e);return send(500,'{}')}}
+ if(req.method==='POST'&&req.url==='/api/brief'&&String(req.headers['content-type']).startsWith('application/json')){
+  let q='';for await(const d of req){q+=d;if(q.length>2e4)return send(413,'{}')}
+  if(!process.env.AI_API_KEY)return send(200,JSON.stringify({text:''}));
+  try{const model=process.env.AI_MODEL||'gemini-3.8-flash';
+   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',signal:AbortSignal.timeout(30000),headers:{'content-type':'application/json','x-goog-api-key':process.env.AI_API_KEY},
+   body:JSON.stringify({systemInstruction:{parts:[{text:'You coach an auto parts field seller in Dhaka. From the facts, write a short plain-text plan for today: who to visit, what to offer, money to collect. Simple English. Use only the facts. Each visit should earn the break-even profit.'}]},contents:[{role:'user',parts:[{text:JSON.parse(q).facts}]}]})});
+   if(!r.ok)throw Error('AI '+r.status);const j=await r.json();return send(200,JSON.stringify({text:(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')}))}
+  catch(e){console.error(e.message);return send(502,'{}')}}
  const t=req.url.split('/')[2];
  if(req.method!=='POST'||!Object.hasOwn(T,t)||!String(req.headers['content-type']).startsWith('application/json'))return send(404,'{}');
  let raw='';

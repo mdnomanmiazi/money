@@ -1,14 +1,29 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldFlow</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&family=Hind+Siliguri:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--a:#0b5cab;--l:#8886}
-body{font:16px system-ui,sans-serif;max-width:640px;margin:auto;padding:12px 12px 80px}
-input,select,button,textarea{font:inherit;padding:11px;margin:4px 0;border:1px solid var(--l);border-radius:8px;width:100%;box-sizing:border-box}
-button,.b{background:var(--a);color:#fff;width:auto;border:0;border-radius:8px;padding:10px 13px;margin:3px;display:inline-block;text-decoration:none}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:Canvas}nav button{flex:1}
-article{border-bottom:1px solid var(--l);padding:10px 0}table{width:100%;border-collapse:collapse}td,th{border:1px solid var(--l);padding:4px;text-align:left}
+:root{color-scheme:light dark;--bg:#eef2f4;--card:#fff;--ink:#132a36;--mut:#5b6f79;--line:#d5dee2;--deep:#0d3b4c;--sig:#ffc21c}
+@media(prefers-color-scheme:dark){:root{--bg:#0c171d;--card:#152631;--ink:#e8f0f3;--mut:#9ab0ba;--line:#294150;--deep:#1a4e62}}
+body{font:16px/1.45 Barlow,'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:640px;margin:auto;padding:0 14px 96px}
+header{background:var(--deep);color:#fff;margin:0 -14px 14px;padding:14px 18px;border-bottom:5px solid var(--sig);font:700 22px 'Barlow Semi Condensed',sans-serif}
+h1,h2,h3{font-family:'Barlow Semi Condensed','Hind Siliguri',sans-serif;margin:18px 0 8px}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:13px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+button,.b{font:600 15px Barlow,sans-serif;background:var(--deep);color:#fff;border:0;border-radius:10px;min-height:44px;padding:10px 15px;margin:4px 4px 4px 0;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box;cursor:pointer}
+form>button:last-child,#m>button{background:var(--sig);color:#132a36}
 button:disabled{opacity:.5}
-@media print{nav,.no{display:none}}
+:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+article.Good{border-left:6px solid #1b9e5a}article.Bad{border-left:6px solid #d64541}
+small{color:var(--mut)}
+.hero{background:var(--deep);color:#fff;border-radius:18px;padding:20px}.hero h1{font-size:46px;margin:0;color:var(--sig)}
+progress{width:100%;height:14px;accent-color:var(--sig)}
+table{width:100%;border-collapse:collapse;background:var(--card)}td,th{border:1px solid var(--line);padding:7px;text-align:left}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;justify-content:center;margin:6px 3px;padding:6px 0;background:none;color:var(--mut)}
+nav button.on{background:var(--sig);color:#132a36}
+#brief{white-space:pre-wrap}
+@media print{nav,header,.no{display:none}body{background:#fff;color:#000}table{background:#fff}}
 </style>
+<header>FieldFlow</header>
 <main id="m">Loading</main>
 <nav></nav>
 <script>
@@ -31,7 +46,7 @@ const rank=s=>s.flag=='Good'?0:s.flag=='Bad'?2:1;
 async function load(){D=await(await fetch('/api/data')).json();show(tab)}
 const field=(n,label,v='',type='text')=>`<label>${label}<input name="${n}" type="${type}" step="any" value="${e(v)}"></label>`;
 const form=f=>Object.fromEntries(new FormData(f));
-function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Map','Orders','Settings'].map(x=>`<button onclick="show('${x}')">${x}</button>`).join('');({Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
+function show(t){tab=t;$('nav').innerHTML=['Home','Shops','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
 function home(){
  const os=D.orders.filter(real),mo=os.filter(o=>month(o.at)),gross=sum(mo,o=>calc(o).profit),exp=sum(D.expenses.filter(x=>month(x.at)),x=>+x.amount),net=gross-exp,target=+D.settings[0]?.target||100000;
  const again=D.shops.filter(s=>s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
@@ -42,16 +57,22 @@ function home(){
  const rankBy=f=>D.shops.map(s=>[s.name,sum(os.filter(o=>o.shop==s.id),f)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const need=D.visits.filter(v=>month(v.at)).length*min();
  const list=(h,a)=>`<h3>${h}</h3>`+(a.map(x=>`<article>${e(x)}</article>`).join('')||'<p>Nothing now.</p>');
- m.innerHTML=`<h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress>
+ m.innerHTML=`<div class="hero"><h1>${tk(net)}</h1><p>Net profit this month, target ${tk(target)}</p><progress style="width:100%" max="${target}" value="${Math.max(0,net)}"></progress></div>
+ <button id="ai">Make today's plan</button><article id="brief" hidden></article>
  <p><b>${gross>=need?'Visits are paying off.':'Collect '+tk(need-gross)+' more order profit to break even on visits.'}</b><br>Order profit ${tk(gross)}, visit cost up to ${tk(need)}. Ask every shop for an order.</p>
  ${list('Visit again',again.map(s=>s.name+', '+s.area))}${list('Ask for reorder',reorder.map(s=>s.name))}${list('Collect money',dues.map(o=>shop(o.shop).name+' '+tk(calc(o).due)))}${list('Best shops by profit',top.map(x=>x[0]+' '+tk(x[1])))}
  ${list('Best shops by sales',rankBy(o=>calc(o).total).map(x=>x[0]+' '+tk(x[1])))}${list('Best shops by quantity',rankBy(o=>sum(calc(o).it,i=>i.q)).map(x=>x[0]+' '+x[1]+' units'))}
- <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form>`}
+ <h3>Add expense</h3><form onsubmit="event.preventDefault();save('expenses',{...form(this),at:now()})">${field('amount','Amount','','number')}${field('note','For what')}<button>Save expense</button></form>`;
+ const names=a=>a.slice(0,10).map(s=>`${s.name} (${s.area}, profit per visit ${tk(stat(s).per)})`).join('; ')||'none';
+ const facts=`Break-even per visit: ${tk(min())}\nNet profit this month: ${tk(net)} of ${tk(target)}\nVisit again: ${names(again)}\nAsk reorder: ${names(reorder)}\nCollect: ${dues.slice(0,10).map(o=>shop(o.shop).name+' '+tk(calc(o).due)).join('; ')||'none'}\nTop products: ${[...new Set(mo.flatMap(o=>calc(o).it.map(i=>i.d)))].slice(0,8).join(', ')||'none'}`;
+ $('#ai').onclick=async x=>{const b=x.target,out=$('#brief');b.disabled=true;out.hidden=false;out.textContent='Writing your plan…';
+  try{const r=await fetch('/api/brief',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({facts})});if(!r.ok)throw 0;out.textContent=(await r.json()).text||facts}catch{out.textContent='AI is not available now. Your facts:\n'+facts}
+  b.disabled=false}}
 function shops(){
  m.innerHTML=`<button onclick="editShop()">Add shop</button><input id="q" placeholder="Search name, area, phone, type, Good, Bad"><select id="cat"><option value="">All types</option>${['CV','2W','3W','Fuel Pump','Workshop','Garage','Others'].map(c=>`<option>${c}</option>`).join('')}</select><select id="vs"><option value="">Any visit status</option><option value="0">Not visited this month</option><option value="1">Visited once</option><option value="2">Visited 2 or more</option></select><div id="l"></div>`;
  const draw=()=>$('#l').innerHTML=D.shops.filter(s=>[s.name,s.area,s.phone,s.owner,s.cat,s.flag].join(' ').toLowerCase().includes($('#q').value.toLowerCase())&&(!$('#cat').value||s.cat==$('#cat').value)&&(!$('#vs').value||Math.min(2,D.visits.filter(v=>v.shop==s.id&&month(v.at)).length)==$('#vs').value)).sort((a,b)=>rank(a)-rank(b)||String(a.area).localeCompare(b.area)).map(s=>{const v=D.visits.filter(v=>v.shop==s.id),x=stat(s);
   const tip=s.flag=='Bad'?'Bad shop: skip unless they call you.':x.v>=3&&!x.n?'3 or more visits and no order. Consider marking Bad.':x.per<min()?'Below break-even. Ask for a bigger order.':'Pays for your visit. Keep this shop.';
-  return`<article><b>${e(s.name)}</b> (${e(s.cat)}) ${e(s.area)}<br>Visited ${v.filter(x=>month(x.at)).length} times this month. Profit per visit ${tk(x.per)}<br><b>${tip}</b><br><small>${v.slice(-3).map(x=>e(day(new Date(x.at))+' '+x.outcome+' '+x.note)).join('<br>')}</small>
+  return`<article class="${e(s.flag)}"><b>${e(s.name)}</b> (${e(s.cat)}) ${e(s.area)}<br>Visited ${v.filter(x=>month(x.at)).length} times this month. Profit per visit ${tk(x.per)}<br><b>${tip}</b><br><small>${v.slice(-3).map(x=>e(day(new Date(x.at))+' '+x.outcome+' '+x.note)).join('<br>')}</small>
   <select onchange="save('shops',{id:${s.id},flag:this.value})">${['Normal','Good','Bad'].map(f=>`<option ${f==s.flag?'selected':''}>${f}</option>`).join('')}</select>
   <a class="b" href="tel:${e(s.phone)}">Call</a><a class="b" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}">WhatsApp</a>${s.lat!=null?`<a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a>`:''}<button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button><button onclick="editShop(${s.id})">Edit</button></article>`}).join('')||'<p>No shops found.</p>';
  $('#q').oninput=$('#cat').onchange=$('#vs').onchange=draw;draw()}
