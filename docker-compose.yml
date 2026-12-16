@@ -1,0 +1,8 @@
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?set a password}
+      DATABASE_URL: ${DATABASE_URL:?set the Supabase connection string}
+    restart: unless-stopped

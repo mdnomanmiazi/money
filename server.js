@@ -1,0 +1,38 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {Pool}=require('pg');
+const PASS=process.env.APP_PASSWORD,URL_=process.env.DATABASE_URL;
+if(!PASS||!URL_){console.error('Set APP_PASSWORD and DATABASE_URL');process.exit(1)}
+const db=new Pool({connectionString:URL_,ssl:process.env.DB_CA?{ca:process.env.DB_CA}:{rejectUnauthorized:false}});
+const T={
+ shops:['name','cat','owner','phone','area','address','lat','lng'],
+ visits:['shop','at','outcome','note'],
+ orders:['shop','at','delivery','status','discount','fee','items'],
+ payments:['ord','at','amount'],
+ expenses:['at','amount','note'],
+ settings:['name','phone','address','target','footer','logo']};
+const num=['lat','lng','discount','fee','amount','target'],int=['shop','ord'];
+const type=c=>num.includes(c)?'double precision':int.includes(c)?'integer':'text';
+async function init(){for(const [t,c] of Object.entries(T)){
+ await db.query(`CREATE TABLE IF NOT EXISTS ${t}(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,${c.map(x=>x+' '+type(x))})`);
+ await db.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`)}}
+const hash=s=>crypto.createHash('sha256').update(s).digest();
+const app=http.createServer(async(req,res)=>{
+ const send=(code,body,type='application/json')=>{res.writeHead(code,{'Content-Type':type});res.end(body)};
+ if(req.url==='/api/health')return send(200,'{"ok":true}');
+ const given=Buffer.from((req.headers.authorization||'').slice(6),'base64').toString().split(':').slice(1).join(':');
+ if(!crypto.timingSafeEqual(hash(given),hash(PASS))){res.writeHead(401,{'WWW-Authenticate':'Basic realm="FieldFlow"'});return res.end('Login required')}
+ if(req.method==='GET'&&req.url==='/')return send(200,fs.readFileSync(path.join(__dirname,'public/index.html')),'text/html; charset=utf-8');
+ if(req.method==='GET'&&req.url==='/api/data'){try{const out={};for(const t in T)out[t]=(await db.query(`SELECT * FROM ${t} ORDER BY id`)).rows;return send(200,JSON.stringify(out))}catch(e){console.error(e);return send(500,'{}')}}
+ const t=req.url.split('/')[2];
+ if(req.method!=='POST'||!Object.hasOwn(T,t)||!String(req.headers['content-type']).startsWith('application/json'))return send(404,'{}');
+ let raw='';
+ req.on('data',d=>{raw+=d;if(raw.length>2e6)req.destroy()});
+ req.on('end',async()=>{try{
+  const b=JSON.parse(raw),cols=T[t].filter(c=>c in b),vals=cols.map(c=>b[c]===''&&type(c)!=='text'?null:b[c]);
+  if(!cols.length)throw Error('empty');
+  if(b.id)await db.query(`UPDATE ${t} SET ${cols.map((c,i)=>c+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...vals,b.id]);
+  else await db.query(`INSERT INTO ${t}(${cols}) VALUES(${cols.map((c,i)=>'$'+(i+1))})`,vals);
+  send(200,'{"ok":true}');
+ }catch(e){send(400,JSON.stringify({error:e.message}))}});
+});
+init().then(()=>app.listen(process.env.PORT||3000,()=>console.log('FieldFlow running'))).catch(e=>{console.error(e);process.exit(1)});
