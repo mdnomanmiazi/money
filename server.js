@@ -11,8 +11,11 @@ const T={
  expenses:['at','amount','note'],
  products:['name','price','cost','part','stamp','best'],
  quotes:['at','text'],
+ photos:['data'],
+ shopitems:['shop','at','kind','part','stamp','name','qty','buy','sell','note','photos'],
+ sourcing:['key','source','sprice','ssell','sqty','note'],
  settings:['name','phone','address','target','footer','logo','minprofit','daily']};
-const num=['lat','lng','discount','fee','amount','target','minprofit','daily','price','cost'],int=['shop','ord'];
+const num=['lat','lng','discount','fee','amount','target','minprofit','daily','price','cost','qty','buy','sell','sprice','ssell','sqty'],int=['shop','ord'];
 const type=c=>num.includes(c)?'double precision':int.includes(c)?'integer':'text';
 async function init(){for(const [t,c] of Object.entries(T)){
  await db.query(`CREATE TABLE IF NOT EXISTS ${t}(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,${c.map(x=>x+' '+type(x))})`);
@@ -40,7 +43,9 @@ const app=http.createServer(async(req,res)=>{
  if(!crypto.timingSafeEqual(hash(given),hash(PASS))){res.writeHead(401,{'WWW-Authenticate':'Basic realm="FieldFlow"'});return res.end('Login required')}
  if(req.method==='GET'&&req.url==='/')return send(200,fs.readFileSync(path.join(__dirname,'public/index.html')),'text/html; charset=utf-8');
  if(req.method==='GET'&&req.url==='/api/quote'){try{pending=pending||quote().finally(()=>pending=null);return send(200,JSON.stringify({text:await pending}))}catch(e){console.error(e.message);return send(500,'{}')}}
- if(req.method==='GET'&&req.url==='/api/data'){try{const out={};for(const t in T)out[t]=(await db.query(`SELECT * FROM ${t} ORDER BY id`)).rows;out.mapsKey=process.env.GOOGLE_MAPS_KEY||'';return send(200,JSON.stringify(out))}catch(e){console.error(e);return send(500,'{}')}}
+ const pic=req.method==='GET'&&req.url.match(/^\/photo\/(\d{1,9})$/);
+ if(pic){try{const row=(await db.query('SELECT data FROM photos WHERE id=$1',[pic[1]])).rows[0];return row?send(200,Buffer.from(row.data.split(',')[1]||'','base64'),'image/jpeg'):send(404,'{}')}catch(e){console.error(e.message);return send(500,'{}')}}
+ if(req.method==='GET'&&req.url==='/api/data'){try{const out={};for(const t in T)if(t!=='photos')out[t]=(await db.query(`SELECT * FROM ${t} ORDER BY id`)).rows;out.mapsKey=process.env.GOOGLE_MAPS_KEY||'';return send(200,JSON.stringify(out))}catch(e){console.error(e);return send(500,'{}')}}
  if(req.method==='POST'&&req.url==='/api/brief'&&String(req.headers['content-type']).startsWith('application/json')){
   let q='';for await(const d of req){q+=d;if(q.length>2e4)return send(413,'{}')}
   if(!process.env.AI_API_KEY)return send(200,JSON.stringify({text:''}));
@@ -51,8 +56,9 @@ const app=http.createServer(async(req,res)=>{
   catch(e){console.error(e.message);return send(502,'{}')}}
  if(req.method==='POST'&&req.url==='/api/bulk'&&String(req.headers['content-type']).startsWith('application/json')){
   let c;try{let q='';for await(const d of req){q+=d;if(q.length>2e6)throw Error('too big')}
-   const {rows=[],remove=[]}=JSON.parse(q);c=await db.connect();await c.query('BEGIN');
+   const {rows=[],remove=[],removeItems=[]}=JSON.parse(q);c=await db.connect();await c.query('BEGIN');
    if(remove.length)await c.query('DELETE FROM products WHERE id=ANY($1::int[])',[remove]);
+   if(removeItems.length)await c.query('DELETE FROM shopitems WHERE id=ANY($1::int[])',[removeItems]);
    for(const r of rows){const cols=T.products.filter(k=>k in r),v=cols.map(k=>r[k]===''&&type(k)!=='text'?null:r[k]);
     if(r.id)await c.query(`UPDATE products SET ${cols.map((k,i)=>k+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...v,r.id]);
     else await c.query(`INSERT INTO products(${cols}) VALUES(${cols.map((k,i)=>'$'+(i+1))})`,v)}

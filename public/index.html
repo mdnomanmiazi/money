@@ -1,48 +1,32 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldFlow</title><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0d3b4c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&family=Hind+Siliguri:wght@400;600&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:#eef2f4;--card:#fff;--ink:#132a36;--mut:#5b6f79;--line:#d5dee2;--deep:#0d3b4c;--sig:#ffc21c}
-@media(prefers-color-scheme:dark){:root{--bg:#0c171d;--card:#152631;--ink:#e8f0f3;--mut:#9ab0ba;--line:#294150;--deep:#1a4e62}}
-body{font:16px/1.45 Barlow,'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:640px;margin:auto;padding:0 14px 96px}
-header{background:var(--deep);color:#fff;margin:0 -14px 14px;padding:14px 18px;border-bottom:5px solid var(--sig);font:700 22px 'Barlow Semi Condensed',sans-serif}
-h1,h2,h3{font-family:'Barlow Semi Condensed','Hind Siliguri',sans-serif;margin:18px 0 8px}
-input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:13px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-button,.b{font:600 15px Barlow,sans-serif;background:var(--deep);color:#fff;border:0;border-radius:10px;min-height:44px;padding:10px 15px;margin:4px 4px 4px 0;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box;cursor:pointer}
-form>button:last-child,#m>button{background:var(--sig);color:#132a36}
-button:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
-article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-article.Good{border-left:6px solid #1b9e5a}article.Bad{border-left:6px solid #d64541}
-small{color:var(--mut)}
-.hero{background:var(--deep);color:#fff;border-radius:18px;padding:20px}.hero h1{font-size:46px;margin:0;color:var(--sig)}
-progress{width:100%;height:14px;accent-color:var(--sig)}
-table{width:100%;border-collapse:collapse;background:var(--card)}td,th{border:1px solid var(--line);padding:7px;text-align:left}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;justify-content:center;margin:6px 3px;padding:6px 0;background:none;color:var(--mut)}
-nav button.on{background:var(--sig);color:#132a36}
-#brief{white-space:pre-wrap}
-@media print{nav,header,.no{display:none}body{background:#fff;color:#000}table{background:#fff}}
-</style>
-<style>
-body{max-width:960px}h2,h3{border-left:5px solid var(--sig);padding-left:10px}
-.hero{background:linear-gradient(135deg,#0d3b4c,#14667a)}progress{appearance:none;border:0;border-radius:9px;overflow:hidden;background:#fff3}progress::-webkit-progress-bar{background:#fff3}progress::-webkit-progress-value{background:var(--sig)}
-.tiles,.cal,.r{display:grid;gap:8px}.tiles{grid-template-columns:repeat(3,1fr);margin:10px 0}.tiles article{margin:0}.tiles b{display:block;font:700 24px 'Barlow Semi Condensed'}
-.cal{grid-template-columns:repeat(7,1fr)}.cal button{margin:0;padding:6px 2px;min-height:64px;flex-direction:column;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:12px}.cal button.on{background:var(--sig);color:#132a36}
-.r{grid-template-columns:1fr 1fr 1fr}.r input:first-child{grid-column:1/-1}
-#rec button{background:var(--card);color:var(--ink);border:1px solid var(--sig)}
-input[type=checkbox]{width:22px;height:22px;margin-right:8px;vertical-align:middle}
-nav{justify-content:center}nav button{max-width:160px}
-</style>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
-.day{border:3px solid #d64541}.day.ok{border-color:#1b9e5a;background:#1b9e5a22}.day b.big{display:block;font:700 30px 'Barlow Semi Condensed'}
-.cal button.win{background:linear-gradient(135deg,#ffe27a,#ffb300);color:#132a36}.cal button.win.on{outline:3px solid #1b9e5a}
-.scroll{overflow-x:auto}
-</style>
-<style>
-.brand{display:flex;align-items:center;gap:10px}.brand img{width:36px;height:36px}
-.quote{margin:12px 0 4px;font-size:22px;color:var(--sig)}header p{font:400 15px Barlow,'Hind Siliguri',sans-serif;margin:4px 0}
-.hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px;font:400 13px Barlow,sans-serif}.hud div{background:#ffffff1a;border-radius:10px;padding:8px}.hud b{display:block;font-size:19px}
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--ink:#14252e;--mut:#667a85;--line:#e3e9ec;--deep:#0d3b4c;--soft:#e8f1f4;--sig:#ffc21c}
+@media(prefers-color-scheme:dark){:root{--bg:#0b151a;--card:#13232c;--ink:#e9f1f4;--mut:#94aab5;--line:#233b47;--soft:#1d3440}}
+body{font:15px/1.5 Barlow,'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:900px;margin:auto;padding:0 14px 100px}
+header{background:linear-gradient(140deg,#0b2f3d,#146078);color:#fff;margin:0 -14px 18px;padding:14px 18px;border-radius:0 0 24px 24px;font:700 21px 'Barlow Semi Condensed',sans-serif}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:34px}.quote{font-size:21px;line-height:1.25;color:var(--sig);margin:12px 0 6px}header p{font:400 14px Barlow,sans-serif;margin:3px 0;opacity:.9}
+.hud,.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.hud div{background:#ffffff17;border-radius:12px;padding:8px 10px;font:400 12px Barlow,sans-serif}.hud div:last-child{grid-column:1/-1}.hud b{display:block;font-size:18px}
+h2,h3{font-family:'Barlow Semi Condensed',sans-serif;margin:22px 0 8px;font-size:20px}
+article,form,details{background:var(--card);border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 1px 3px #0b2f3d14,0 6px 18px #0b2f3d0d}
+article.Good{border-left:5px solid #1b9e5a}article.Bad{border-left:5px solid #d64541}small{color:var(--mut)}
+label{font-size:13px;color:var(--mut);display:block}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:4px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;margin-right:8px;vertical-align:middle}
+button,.b{font:600 14px Barlow,sans-serif;background:var(--soft);color:var(--ink);border:0;border-radius:99px;min-height:42px;padding:9px 16px;margin:4px 4px 0 0;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;box-sizing:border-box}
+form>button:last-child,#m>button,button.on{background:var(--sig);color:#132a36}button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--sig)}
+.hero{background:linear-gradient(135deg,#0d3b4c,#14667a);color:#fff;border-radius:20px;padding:20px}.hero h1{font:700 42px 'Barlow Semi Condensed';color:var(--sig);margin:0}progress{width:100%;height:12px;accent-color:var(--sig)}
+.tiles article{margin:0;padding:12px;font-size:13px;color:var(--mut)}.tiles b,.day b.big{display:block;color:var(--ink);font:700 24px 'Barlow Semi Condensed'}
+.day{border:2px solid #d64541}.day.ok{border-color:#1b9e5a;background:#1b9e5a1c}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal button{margin:0;padding:4px 0;min-height:56px;border-radius:12px;flex-direction:column;justify-content:center;background:var(--card);font-size:11px}.cal button.on{background:var(--sig)}.cal button.win{background:linear-gradient(135deg,#ffe27a,#ffb300);color:#132a36}
+.r{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.r input:first-child{grid-column:1/-1}
+.pics img{width:76px;height:76px;object-fit:cover;border-radius:12px;margin:6px 6px 0 0}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}.scroll{overflow-x:auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--card);box-shadow:0 -4px 20px #0b2f3d1a;padding:4px 2px env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:110px;flex-direction:column;justify-content:center;background:none;color:var(--mut);margin:2px;padding:4px 0;border-radius:14px;font-size:11px}nav i{font-style:normal;font-size:19px}
+@media(max-width:500px){.tiles{grid-template-columns:1fr 1fr}}
+@media print{nav,header,.no{display:none}body{background:#fff;color:#000}article{box-shadow:none}}
 </style>
 <header></header>
 <main id="m">Loading</main>
@@ -76,7 +60,7 @@ function hud(t){
  $('header').innerHTML=brand+`<div class="quote">${e(lines[0])}</div>${lines[1]?`<p>📈 Sell more: ${e(lines[1])}</p>`:''}${lines[2]?`<p>🤝 Convince: ${e(lines[2])}</p>`:''}<div class="hud">${[['Month balance to do',tk(Math.max(0,target-mp))],['Break-even left today',tk(d.left)],['Carried from before',tk(d.need-daily())],['Expense today',tk(spent(x=>dkey(x)==day()))],['Expense this month',tk(spent(x=>month(x.at)))],['Top selling parts',top]].map(x=>`<div>${x[0]}<b>${e(x[1])}</b></div>`).join('')}</div>`}
 let asked;
 async function motivate(){if(asked==day())return;asked=day();try{const r=await fetch('/api/quote');if(!r.ok)throw 0;tips=(await r.json()).text}catch{tips='Keep going, one shop at a time.'}if(tab=='Home')hud('Home')}
-function show(t){tab=t;hud(t);motivate();$('nav').innerHTML=['Home','Shops','Calendar','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');({Calendar:calendar,Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
+function show(t){tab=t;hud(t);motivate();$('nav').innerHTML=['Home','Shops','Source','Calendar','Map','Orders','Settings'].map(x=>`<button class="${x==t?'on':''}" onclick="show('${x}')"><i>${{Home:'🏠',Shops:'🏪',Source:'📦',Calendar:'📅',Map:'🗺️',Orders:'🧾',Settings:'⚙️'}[x]}</i>${x}</button>`).join('');({Source:source,Profile:()=>profile(cur,kind),Calendar:calendar,Map:map,Home:home,Shops:shops,Orders:orders,Settings:settings})[t]()}
 function home(){
  const os=D.orders.filter(real),mo=os.filter(o=>month(o.at)),gross=sum(mo,o=>calc(o).profit),exp=sum(D.expenses.filter(x=>month(x.at)),x=>+x.amount),net=gross-exp,target=+D.settings[0]?.target||100000;
  const again=D.shops.filter(s=>s.flag!='Bad'&&D.visits.filter(v=>v.shop==s.id&&month(v.at)).length==1&&!mo.some(o=>o.shop==s.id));
@@ -105,7 +89,7 @@ function shops(){
   const tip=s.flag=='Bad'?'Bad shop: skip unless they call you.':x.v>=3&&!x.n?'3 or more visits and no order. Consider marking Bad.':x.per<min()?'Below break-even. Ask for a bigger order.':'Pays for your visit. Keep this shop.';
   return`<article class="${e(s.flag)}"><b>${e(s.name)}</b> (${e(s.cat)}) ${e(s.area)}<br>Visited ${v.filter(x=>month(x.at)).length} times this month. Profit per visit ${tk(x.per)}<br><b>${tip}</b><br><small>${v.slice(-3).map(x=>e(day(new Date(x.at))+' '+x.outcome+' '+x.note)).join('<br>')}</small>
   <select onchange="save('shops',{id:${s.id},flag:this.value})">${['Normal','Good','Bad'].map(f=>`<option ${f==s.flag?'selected':''}>${f}</option>`).join('')}</select>
-  <a class="b" href="tel:${e(s.phone)}">Call</a><a class="b" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}">WhatsApp</a>${s.lat!=null?`<a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a>`:''}<button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button><button onclick="editShop(${s.id})">Edit</button></article>`}).join('')||'<p>No shops found.</p>';
+  <a class="b" href="tel:${e(s.phone)}">Call</a><a class="b" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}">WhatsApp</a>${s.lat!=null?`<a class="b" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Navigate</a>`:''}<button onclick="visit(${s.id})">Log visit</button><button onclick="order(${s.id})">New order</button><button onclick="editShop(${s.id})">Edit</button><button class="on" onclick="profile(${s.id})">Notes and parts</button></article>`}).join('')||'<p>No shops found.</p>';
  $('#q').oninput=$('#cat').onchange=$('#vs').onchange=draw;draw()}
 function editShop(id){const s=shop(id);
  m.innerHTML=`<form id="f">${field('name','Shop name',s.name)}<select name="cat">${['CV','2W','3W','Fuel Pump','Workshop','Garage','Others'].map(c=>`<option ${c==s.cat?'selected':''}>${c}</option>`).join('')}</select>${field('owner','Owner',s.owner)}${field('phone','Phone',s.phone,'tel')}${field('area','Area',s.area)}${field('address','Address',s.address)}${field('lat','Latitude',s.lat)}${field('lng','Longitude',s.lng)}<button type="button" id="g">Use my location</button><button>Save shop</button></form>`;
@@ -134,7 +118,42 @@ function order(id,oid){
   const v=form(f),b={delivery:v.delivery,discount:+v.discount,fee:+v.fee,items:JSON.stringify(it)};tab='Orders';
   const r=await save('orders',old?{id:oid,...b}:{...b,shop:id,at:now(),status:'Confirmed'});
   if(r&&+v.adv)await save('payments',{ord:r.id,at:now(),amount:+v.adv})}}
-function orders(){m.innerHTML='<h2>Orders</h2>'+([...D.orders].reverse().map(o=>{const c=calc(o);return`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>Deliver ${e(o.delivery)}, total ${tk(c.total)}, due ${tk(c.due)}<select onchange="save('orders',{id:${o.id},status:this.value})">${['Draft','Confirmed','Out for Delivery','Delivered','Cancelled'].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select><button onclick="order(${o.shop},${o.id})">Edit order</button><button onclick="pay(${o.id},${c.due})">Add payment</button><button onclick="invoice(${o.id})">Invoice</button></article>`}).join('')||'<p>No orders yet. Open Shops to make one.</p>')}
+let from=day(),to=day();
+function orders(){
+ const inR=d=>d>=from&&d<=to,list=D.orders.filter(o=>inR(dkey(o))),good=list.filter(real),sales=sum(good,o=>calc(o).total),pr=sum(good,o=>calc(o).profit),ex=sum(D.expenses.filter(x=>inR(dkey(x))),x=>+x.amount);
+ const rep=[...new Set([...D.orders,...D.visits,...D.expenses].map(x=>dkey(x).slice(0,7)).concat(day().slice(0,7)))].sort().flatMap(days).filter(x=>inR(x.d));
+ m.innerHTML=`<h2>Orders</h2><article><label>From<input type="date" id="a" value="${from}"></label><label>To<input type="date" id="z" value="${to}"></label><button id="td">Today</button><button id="tm">This month</button></article>
+ <div class="tiles">${[['Orders',good.length],['Sales',tk(sales)],['Order profit',tk(pr)],['Expense',tk(ex)],['Net profit',tk(pr-ex)],['Target days won',rep.filter(x=>!x.left).length+' of '+rep.length]].map(x=>`<article>${x[0]}<b>${x[1]}</b></article>`).join('')}</div>
+ ${rep.map(x=>`<article class="day ${x.left?'':'ok'}"><b>${x.d}: ${x.left?'Not achieved, '+tk(x.left)+' short':'Achieved'}</b><br>Target ${tk(x.need)} (carry ${tk(x.need-daily())}), net ${tk(x.p)}</article>`).join('')}
+ ${[...list].reverse().map(o=>{const c=calc(o);return`<article><b>INV-${o.id} ${e(shop(o.shop).name)}</b><br>Deliver ${e(o.delivery)}, total ${tk(c.total)}, due ${tk(c.due)}, profit ${tk(c.profit)}<select onchange="save('orders',{id:${o.id},status:this.value})">${['Draft','Confirmed','Out for Delivery','Delivered','Cancelled'].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select><button onclick="order(${o.shop},${o.id})">Edit order</button><button onclick="pay(${o.id},${c.due})">Add payment</button><button onclick="invoice(${o.id})">Invoice</button></article>`}).join('')||'<p>No orders in these dates.</p>'}`;
+ $('#a').onchange=x=>{from=x.target.value||from;orders()};$('#z').onchange=x=>{to=x.target.value||to;orders()};
+ $('#td').onclick=()=>{from=to=day();orders()};$('#tm').onclick=()=>{from=day().slice(0,8)+'01';to=day();orders()}}
+let cur,kind='note';
+const KINDS={note:'Notes',sells:'Top parts',need:'Requirements'};
+const F={part:'Part number',stamp:'Stamping number',name:'Description',qty:'Quantity',buy:'Shop buying price',sell:'Shop selling price',note:'Note'};
+const pics=r=>`<div class="pics">${JSON.parse(r.photos||'[]').map(i=>`<a href="/photo/${+i}" target="_blank"><img src="/photo/${+i}" loading="lazy" alt="Reference photo"></a>`).join('')}</div>`;
+async function shrink(file){const im=await createImageBitmap(file),k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
+function profile(id,k){
+ if(id!=cur)kind='note';cur=id;kind=k||kind;tab='Profile';
+ const s=shop(id),mine=topParts(D.orders.filter(o=>o.shop==id&&real(o))).slice(0,8),keys=kind=='note'?['note']:kind=='sells'?['part','stamp','name','buy','sell','note']:['part','stamp','name','qty','buy','note'];
+ m.innerHTML=`<h2>${e(s.name)}</h2>${Object.entries(KINDS).map(([k,v])=>`<button class="${k==kind?'on':''}" onclick="profile(${id},'${k}')">${v}</button>`).join('')}
+ ${kind=='sells'?`<article><b>Top parts from your orders</b><br>${mine.map(e).join('<br>')||'No orders yet.'}</article>`:''}
+ <form id="f">${keys.map(k=>field(k,k=='buy'&&kind=='need'?'Last price they paid':F[k],'',['qty','buy','sell'].includes(k)?'number':'text')).join('')}<label>Photos<input type="file" id="ph" accept="image/*" multiple></label><button>Save</button></form>
+ ${D.shopitems.filter(r=>r.shop==id&&r.kind==kind).reverse().map(r=>`<article><small>${dkey(r)}</small><br>${keys.filter(k=>r[k]!=null&&r[k]!=='').map(k=>`${F[k]}: <b>${e(r[k])}</b>`).join('<br>')}${pics(r)}<button onclick="confirm('Delete this entry?')&&save('bulk',{removeItems:[${r.id}]})">Delete</button></article>`).join('')}`;
+ $('#f').onsubmit=async x=>{x.preventDefault();const f=x.target,b=f.querySelector('button'),v=form(f),files=[...$('#ph').files];if(b.disabled)return;
+  if(!files.length&&!Object.values(v).some(a=>typeof a=='string'&&a.trim()))return alert('Write something or add a photo.');
+  b.disabled=true;b.textContent='Saving…';
+  try{const ids=[];for(const file of files){const r=await fetch('/api/photos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:await shrink(file)})});if(!r.ok)throw 0;ids.push((await r.json()).id)}
+   await save('shopitems',{...v,shop:id,kind,at:now(),photos:JSON.stringify(ids)})}catch{alert('A photo did not upload. Try again.');b.disabled=false;b.textContent='Save'}}}
+function source(){
+ const g={};D.shopitems.filter(r=>r.kind!='note').forEach(r=>{const key=String(r.part||r.stamp||r.name||'').trim().toLowerCase();if(key)(g[key]=g[key]||[]).push(r)});
+ const need=a=>sum(a,r=>r.kind=='need'?+r.qty||0:0),keys=Object.keys(g).sort((a,b)=>need(g[b])-need(g[a])||g[b].length-g[a].length);
+ m.innerHTML=`<h2>Parts to source</h2>`+(keys.map((k,n)=>{const a=g[k],r=a[0],x=D.sourcing.find(x=>x.key==k)||{},have=D.products.some(p=>keyOf(p)==k);
+  return`<article><b>${e(label(r)||r.stamp)}</b> ${have?'✅ In catalog':''}<br>Needed ${need(a)}, seen at ${new Set(a.map(r=>r.shop)).size} shop(s)<br><small>${a.map(r=>`${e(shop(r.shop).name)} (${r.kind=='need'?'needs '+(r.qty||'?'):'sells'}), pays ${r.buy??'?'}`).join('<br>')}</small>${a.map(pics).join('')}
+  <details ${x.source?'open':''}><summary>Can I source it?</summary><form data-n="${n}"><label>Answer<select name="source">${['','Yes','No'].map(o=>`<option ${o==(x.source||'')?'selected':''}>${o}</option>`).join('')}</select></label>${field('sprice','My buying price',x.sprice,'number')}${field('ssell','My selling price',x.ssell,'number')}${field('sqty','Quantity I can get',x.sqty,'number')}${field('note','Supplier or note',x.note)}<button>Save</button></form></details>
+  ${x.source=='Yes'&&!have?`<button class="on" data-add="${n}">Add to my catalog</button>`:''}</article>`}).join('')||'<p>Open a shop, then add top parts or requirements. They will appear here.</p>');
+ m.querySelectorAll('[data-n]').forEach(f=>f.onsubmit=ev=>{ev.preventDefault();const k=keys[f.dataset.n];save('sourcing',{id:D.sourcing.find(x=>x.key==k)?.id,key:k,...form(f)})});
+ m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=keys[b.dataset.add],r=g[k][0],x=D.sourcing.find(x=>x.key==k);if(!x.sprice||!x.ssell)return alert('Save your buying and selling price first.');save('products',{part:r.part,stamp:r.stamp,name:r.name||r.stamp||r.part,price:x.ssell,cost:x.sprice,best:'No'})})}
 function pay(id,due){const a=+prompt('Amount received',due);if(a>0)save('payments',{ord:id,at:now(),amount:a})}
 function invoice(id){const o=D.orders.find(x=>x.id==id),c=calc(o),s=shop(o.shop),b=D.settings[0]||{};
  m.innerHTML=`${b.logo?`<img src="${e(b.logo)}" style="max-height:70px">`:''}<h2>${e(b.name||'My Business')}</h2><p>${e(b.phone)} ${e(b.address)}</p><p>Invoice INV-${id}, ${day(new Date(o.at))}. Delivery ${e(o.delivery)}</p><p>${e(s.name)}, ${e(s.owner)}, ${e(s.phone)}, ${e(s.address)}</p><table><tr><th>SL<th>Item<th>Qty<th>Price<th>Total</tr>${c.it.map((i,n)=>`<tr><td>${n+1}<td>${e(i.d)}<td>${i.q}<td>${i.p}<td>${i.q*i.p}</tr>`).join('')}</table><p>Subtotal ${tk(c.sub)}<br>Discount ${tk(o.discount)}<br>Delivery ${tk(o.fee)}<br><b>Total ${tk(c.total)}</b><br>Paid ${tk(c.paid)}<br><b>Due ${tk(c.due)}</b></p><p>${e(b.footer)}</p><p style="margin-top:50px">Customer signature ______ Seller signature ______</p><button class="no" onclick="print()">Print or save PDF</button><a class="b no" target="_blank" href="https://wa.me/${e(String(s.phone??'').replace(/\D/g,'').replace(/^0/,'880'))}?text=${encodeURIComponent(`${b.name||'Order'} INV-${id}\n${c.it.map(i=>`${i.d} x ${i.q} = ${tk(i.q*i.p)}`).join('\n')}\nTotal ${tk(c.total)}\nDue ${tk(c.due)}\nDelivery ${o.delivery}`)}">Send on WhatsApp</a>`}
